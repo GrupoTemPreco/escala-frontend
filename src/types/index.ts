@@ -1,0 +1,94 @@
+export type Screen = 'calendario' | 'funcionarios' | 'lojas' | 'feriados' | 'regras';
+
+export type DayType = 'trabalho' | 'folga' | 'atestado' | 'falta' | 'vazio';
+
+export type Shift = 'manha' | 'tarde' | 'noite';
+
+export type SalesProfile = 'forte' | 'medio' | 'tecnico' | 'aprendiz';
+
+export interface Store {
+  id: string;
+  name: string;
+  code: string;
+  openTime: string;
+  closeTime: string;
+  active: boolean;
+}
+
+export interface Employee {
+  id: string;
+  name: string;
+  registration: string;
+  role: string;
+  storeId: string;
+  salesProfileId: string; // agora referencia um perfil real (perfis_venda.id)
+  shift: Shift;
+  weeklyHours: number;
+  fixedDayOff: string;
+  canCoverOtherStores: boolean;
+  status: 'ativo' | 'inativo';
+  phone: string;
+}
+
+export interface Holiday {
+  id: string;
+  date: string;
+  name: string;
+  scope: 'nacional' | 'estadual' | 'municipal';
+  storeClosures: Record<string, boolean>;
+  optional: Record<string, boolean>;
+}
+
+export type RuleType = 'fixa' | 'variavel';
+
+// SE/ENTÃO condition builder types
+
+export type ConditionSubject = 'funcionario' | 'loja' | 'dia' | 'turno' | 'feriado' | 'mes';
+
+export type ConditionAttribute =
+  | 'cargo'
+  | 'perfil_venda'
+  | 'turno_principal'
+  | 'folga_fixa'
+  | 'carga_horaria'
+  | 'fecha_feriado'
+  | 'horario_funcionamento'
+  | 'eh_feriado'
+  | 'eh_domingo'
+  | 'dia_da_semana'
+  | 'turno_manha'
+  | 'turno_tarde'
+  | 'turno_noite'
+  | 'mes_contem_feriado';
+
+export type ConditionOperator = 'e' | 'nao_e' | 'contem' | 'maior_que' | 'menor_que' | 'igual_a';
+
+export type ConditionConnector = 'E' | 'OU';
+
+export interface RuleCondition {
+  id: string;
+  subject: ConditionSubject;
+  attribute: ConditionAttribute;
+  operator: ConditionOperator;
+  value: string;
+  connector?: ConditionConnector;
+}
+
+export type ActionType = 'bloquear_combinacao' | 'exigir' | 'limitar_quantidade' | 'gerar_alerta';
+
+export interface RuleAction {
+  type: ActionType;
+  target: string;
+  detail: string;
+}
+
+export interface Rule {
+  id: string;
+  name: string;
+  type: RuleType;
+  storeId: string | 'todas';
+  priority: number;
+  active: boolean;
+  conditions: RuleCondition[];
+  action: RuleAction;
+}
