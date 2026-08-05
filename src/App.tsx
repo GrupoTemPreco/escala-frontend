@@ -33,7 +33,6 @@ function App() {
   const [selectedYear, setSelectedYear] = useState(2026);
 
   const [schedule, setSchedule] = useState<Record<string, Record<number, { tipo: DayType; escalaId: string | null }>>>({});
-  const [draft, setDraft] = useState<Record<string, Record<number, { tipo: DayType; escalaId: string | null }>> | null>(null);
 
   // Busca as lojas reais do backend assim que o app carrega
   useEffect(() => {
@@ -125,13 +124,13 @@ function App() {
             <CalendarScreen
               employees={employees}
               holidays={holidays}
+              stores={stores}
               selectedStore={selectedStore}
               selectedMonth={selectedMonth}
               selectedYear={selectedYear}
               schedule={schedule}
               setSchedule={setSchedule}
-              draft={draft}
-              setDraft={setDraft}
+              onNavigateToRegras={() => setScreen('regras')}
             />
           )}
           {screen === 'funcionarios' && (
@@ -147,7 +146,15 @@ function App() {
           {screen === 'feriados' && (
             <HolidaysScreen holidays={holidays} setHolidays={setHolidays} stores={stores} selectedYear={selectedYear} />
           )}
-          {screen === 'regras' && <RulesScreen rules={rules} setRules={setRules} stores={stores} />}
+          {screen === 'regras' && (
+            <RulesScreen
+              rules={rules}
+              setRules={setRules}
+              stores={stores}
+              employees={employees}
+              selectedStore={selectedStore}
+            />
+          )}
         </main>
       </div>
     </div>

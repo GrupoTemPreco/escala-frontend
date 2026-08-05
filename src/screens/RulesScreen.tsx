@@ -5,7 +5,9 @@ import type {
   ConditionAttribute,
   ConditionOperator,
   ConditionSubject,
+  Employee,
   Rule,
+  RuleAction,
   RuleType,
   Store,
 } from '@/types';
@@ -29,7 +31,17 @@ interface RulesScreenProps {
   rules: Rule[];
   setRules: Dispatch<SetStateAction<Rule[]>>;
   stores: Store[];
+  employees: Employee[];
+  selectedStore: string;
 }
+
+type ValueOptsCtx = {
+  employees: Employee[];
+  stores: Store[];
+  selectedStore: string;
+};
+
+type AttrType = 'text' | 'number' | 'boolean' | 'date_range';
 
 let condCounter = 100;
 const newCondId = () => `c${++condCounter}`;
@@ -52,9 +64,9 @@ const emptyRule: Omit<Rule, 'id'> = {
   action: { type: 'bloquear_combinacao', target: 'outro_funcionario_mesmo_atributo', detail: '' },
 };
 
-function getAttributeType(subject: string, attribute: string): 'text' | 'number' | 'boolean' {
+function getAttributeType(subject: string, attribute: string): AttrType {
   const attrs = subjectAttributes[subject] ?? [];
-  return attrs.find((a) => a.value === attribute)?.type ?? 'text';
+  return (attrs.find((a) => a.value === attribute)?.type as AttrType) ?? 'text';
 }
 
 function getOperatorsForAttribute(subject: string, attribute: string) {
@@ -64,30 +76,80 @@ function getOperatorsForAttribute(subject: string, attribute: string) {
   return textOperators;
 }
 
-function getValueOptionsForAttribute(attribute: string): { value: string; label: string }[] | null {
+function getValueOptionsFor(
+  subject: string,
+  attribute: string,
+  ctx: ValueOptsCtx
+): { value: string; label: string }[] | null {
+  if (subject === 'funcionario' && attribute === 'identidade') {
+    const list = ctx.selectedStore
+      ? ctx.employees.filter((e) => e.storeId === ctx.selectedStore)
+      : ctx.employees;
+    return list.map((e) => ({ value: e.id, label: e.name }));
+  }
+  if (
+    (subject === 'funcionario' && attribute === 'loja') ||
+    (subject === 'loja' && attribute === 'identidade')
+  ) {
+    return ctx.stores.map((s) => ({ value: s.id, label: s.name }));
+  }
   return attributeValueOptions[attribute] ?? null;
 }
 
-function describeCondition(c: RuleCondition): string {
+function parseDateRange(value: string): { start: string; end: string } {
+  if (!value) return { start: '', end: '' };
+  const [start = '', end = ''] = value.split('..');
+  return { start, end };
+}
+
+function formatDateRange(start: string, end: string): string {
+  if (!start && !end) return '';
+  return `${start}..${end}`;
+}
+
+function resolveValueLabel(c: RuleCondition, ctx: ValueOptsCtx): string {
+  if (getAttributeType(c.subject, c.attribute) === 'date_range' && c.value.includes('..')) {
+    const [a, b] = c.value.split('..');
+    return `${a || '?'} → ${b || '?'}`;
+  }
+  const opts = getValueOptionsFor(c.subject, c.attribute, ctx);
+  return opts?.find((o) => o.value === c.value)?.label ?? (c.value || '...');
+}
+
+function describeCondition(c: RuleCondition, ctx: ValueOptsCtx): string {
   const subj = subjectOptions.find((s) => s.value === c.subject)?.label ?? c.subject;
   const attr = subjectAttributes[c.subject]?.find((a) => a.value === c.attribute)?.label ?? c.attribute;
   const op = [...textOperators, ...numberOperators, ...booleanOperators].find((o) => o.value === c.operator)?.label ?? c.operator;
-  const val = c.value || '...';
+  const val = resolveValueLabel(c, ctx);
   return `${subj} → ${attr} ${op} ${val}`;
 }
 
-function describeAction(type: string, target: string): string {
-  const t = actionTypeOptions.find((a) => a.value === type)?.label ?? type;
-  const tgt = actionTargetOptions[type]?.find((a) => a.value === target)?.label ?? target;
-  return `${t}: ${tgt}`;
+function describeAction(action: RuleAction): string {
+  const t = actionTypeOptions.find((a) => a.value === action.type)?.label ?? action.type;
+  const tgt = actionTargetOptions[action.type]?.find((a) => a.value === action.target)?.label ?? action.target;
+  let base = `${t}: ${tgt}`;
+  if (action.quantity != null && !Number.isNaN(action.quantity)) {
+    if (action.type === 'exigir') base += ` (mín. ${action.quantity})`;
+    else if (action.type === 'limitar_quantidade') base += ` (máx. ${action.quantity})`;
+    else base += ` (${action.quantity})`;
+  }
+  return base;
 }
 
-export function RulesScreen({ rules, setRules, stores }: RulesScreenProps) {
+export function RulesScreen({
+  rules,
+  setRules,
+  stores,
+  employees,
+  selectedStore,
+}: RulesScreenProps) {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Omit<Rule, 'id'>>(emptyRule);
   const [conflictDismissed, setConflictDismissed] = useState(false);
   const [showConflictResolve, setShowConflictResolve] = useState(false);
+
+  const valueCtx: ValueOptsCtx = { employees, stores, selectedStore };
 
   const storeOptions = [
     { value: 'todas', label: 'Todas as lojas' },
@@ -106,7 +168,7 @@ export function RulesScreen({ rules, setRules, stores }: RulesScreenProps) {
   const openEdit = (r: Rule) => {
     const { id, ...rest } = r;
     void id;
-    setForm({ ...rest, conditions: r.conditions.map((c) => ({ ...c })) });
+    setForm({ ...rest, conditions: r.conditions.map((c) => ({ ...c })), action: { ...r.action } });
     setEditingId(r.id);
     setShowModal(true);
   };
@@ -190,7 +252,13 @@ export function RulesScreen({ rules, setRules, stores }: RulesScreenProps) {
   };
 
   const updateAction = (patch: Partial<Rule['action']>) => {
-    setForm((prev) => ({ ...prev, action: { ...prev.action, ...patch } }));
+    setForm((prev) => {
+      const nextAction = { ...prev.action, ...patch };
+      if (patch.type && patch.type !== 'exigir' && patch.type !== 'limitar_quantidade') {
+        delete nextAction.quantity;
+      }
+      return { ...prev, action: nextAction };
+    });
   };
 
   const renderRuleCard = (r: Rule) => (
@@ -205,7 +273,7 @@ export function RulesScreen({ rules, setRules, stores }: RulesScreenProps) {
           </div>
           <div>
             <h3 className="text-sm font-medium text-white">{r.name}</h3>
-            <p className="text-xs text-gray-500">{describeAction(r.action.type, r.action.target)}</p>
+            <p className="text-xs text-gray-500">{describeAction(r.action)}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -217,7 +285,7 @@ export function RulesScreen({ rules, setRules, stores }: RulesScreenProps) {
         {r.conditions.map((c, i) => (
           <span key={c.id} className="text-[10px] text-gray-400 bg-gray-800/60 px-2 py-1 rounded font-mono">
             {i > 0 && <span className="text-gray-600 mr-1">{c.connector}</span>}
-            {describeCondition(c)}
+            {describeCondition(c, valueCtx)}
           </span>
         ))}
       </div>
@@ -363,8 +431,9 @@ export function RulesScreen({ rules, setRules, stores }: RulesScreenProps) {
               {form.conditions.map((cond, idx) => {
                 const attrType = getAttributeType(cond.subject, cond.attribute);
                 const operators = getOperatorsForAttribute(cond.subject, cond.attribute);
-                const valueOptions = getValueOptionsForAttribute(cond.attribute);
+                const valueOptions = getValueOptionsFor(cond.subject, cond.attribute, valueCtx);
                 const availableAttrs = subjectAttributes[cond.subject] ?? [];
+                const range = parseDateRange(cond.value);
 
                 return (
                   <div key={cond.id}>
@@ -384,7 +453,7 @@ export function RulesScreen({ rules, setRules, stores }: RulesScreenProps) {
                     )}
 
                     <div className="flex items-start gap-2">
-                      <div className="grid grid-cols-4 gap-2 flex-1">
+                      <div className={`grid gap-2 flex-1 ${attrType === 'date_range' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5' : 'grid-cols-4'}`}>
                         {/* Subject */}
                         <Select
                           value={cond.subject}
@@ -404,32 +473,58 @@ export function RulesScreen({ rules, setRules, stores }: RulesScreenProps) {
                           options={operators}
                         />
                         {/* Value */}
-                        <div>
-                          {attrType === 'boolean' ? (
-                            <Select
-                              value={cond.value || 'true'}
-                              onChange={(v) => updateCondition(cond.id, { value: v })}
-                              options={[
-                                { value: 'true', label: 'Sim' },
-                                { value: 'false', label: 'Não' },
-                              ]}
+                        {attrType === 'date_range' ? (
+                          <div className="flex items-center gap-2 sm:col-span-2">
+                            <input
+                              type="date"
+                              value={range.start}
+                              onChange={(e) =>
+                                updateCondition(cond.id, {
+                                  value: formatDateRange(e.target.value, range.end),
+                                })
+                              }
+                              className="flex-1 bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
                             />
-                          ) : valueOptions ? (
-                            <Select
-                              value={cond.value}
-                              onChange={(v) => updateCondition(cond.id, { value: v })}
-                              options={valueOptions}
-                              placeholder="Selecione..."
+                            <span className="text-xs text-gray-500 shrink-0">até</span>
+                            <input
+                              type="date"
+                              value={range.end}
+                              onChange={(e) =>
+                                updateCondition(cond.id, {
+                                  value: formatDateRange(range.start, e.target.value),
+                                })
+                              }
+                              className="flex-1 bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
                             />
-                          ) : (
-                            <Input
-                              type={attrType === 'number' ? 'number' : 'text'}
-                              value={cond.value}
-                              onChange={(v) => updateCondition(cond.id, { value: v })}
-                              placeholder="Valor..."
-                            />
-                          )}
-                        </div>
+                          </div>
+                        ) : (
+                          <div>
+                            {attrType === 'boolean' ? (
+                              <Select
+                                value={cond.value || 'true'}
+                                onChange={(v) => updateCondition(cond.id, { value: v })}
+                                options={[
+                                  { value: 'true', label: 'Sim' },
+                                  { value: 'false', label: 'Não' },
+                                ]}
+                              />
+                            ) : valueOptions ? (
+                              <Select
+                                value={cond.value}
+                                onChange={(v) => updateCondition(cond.id, { value: v })}
+                                options={valueOptions}
+                                placeholder="Selecione..."
+                              />
+                            ) : (
+                              <Input
+                                type={attrType === 'number' ? 'number' : 'text'}
+                                value={cond.value}
+                                onChange={(v) => updateCondition(cond.id, { value: v })}
+                                placeholder="Valor..."
+                              />
+                            )}
+                          </div>
+                        )}
                       </div>
                       {form.conditions.length > 1 && (
                         <button
@@ -484,6 +579,24 @@ export function RulesScreen({ rules, setRules, stores }: RulesScreenProps) {
                 onChange={(v) => updateAction({ target: v })}
                 options={actionTargetOptions[form.action.type] ?? []}
               />
+              {(form.action.type === 'exigir' || form.action.type === 'limitar_quantidade') && (
+                <div>
+                  <Input
+                    label="Quantidade"
+                    type="number"
+                    value={form.action.quantity != null ? String(form.action.quantity) : ''}
+                    onChange={(v) =>
+                      updateAction({
+                        quantity: v === '' ? undefined : Number(v),
+                      })
+                    }
+                    placeholder={form.action.type === 'exigir' ? 'Ex: 2' : 'Ex: 3'}
+                  />
+                  <p className="mt-1 text-[11px] text-gray-500">
+                    {form.action.type === 'exigir' ? 'mínimo' : 'máximo'}
+                  </p>
+                </div>
+              )}
               <Input
                 label="Detalhe / mensagem (opcional)"
                 value={form.action.detail}

@@ -22,18 +22,18 @@ export const employees: Employee[] = [
 ];
 
 export const holidays: Holiday[] = [
-  { id: 'h1', date: '2026-01-01', name: 'Confraternização Universal', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true }, optional: { s1: false, s2: false, s3: false, s4: false } },
-  { id: 'h2', date: '2026-02-16', name: 'Carnaval', scope: 'nacional', storeClosures: { s1: false, s2: false, s3: true, s4: true }, optional: { s1: true, s2: true, s3: false, s4: false } },
-  { id: 'h3', date: '2026-04-03', name: 'Paixão de Cristo', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true }, optional: { s1: false, s2: false, s3: false, s4: false } },
-  { id: 'h4', date: '2026-04-21', name: 'Tiradentes', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true }, optional: { s1: false, s2: false, s3: false, s4: false } },
-  { id: 'h5', date: '2026-05-01', name: 'Dia do Trabalho', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true }, optional: { s1: false, s2: false, s3: false, s4: false } },
-  { id: 'h6', date: '2026-09-07', name: 'Independência do Brasil', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true }, optional: { s1: false, s2: false, s3: false, s4: false } },
-  { id: 'h7', date: '2026-10-12', name: 'Nossa Senhora Aparecida', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true }, optional: { s1: false, s2: false, s3: false, s4: false } },
-  { id: 'h8', date: '2026-11-02', name: 'Finados', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true }, optional: { s1: false, s2: false, s3: false, s4: false } },
-  { id: 'h9', date: '2026-11-15', name: 'Proclamação da República', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true }, optional: { s1: false, s2: false, s3: false, s4: false } },
-  { id: 'h10', date: '2026-12-25', name: 'Natal', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true }, optional: { s1: false, s2: false, s3: false, s4: false } },
-  { id: 'h11', date: '2026-07-09', name: 'Revolução Constitucionalista', scope: 'estadual', storeClosures: { s1: false, s2: false, s3: false, s4: false }, optional: { s1: true, s2: true, s3: true, s4: true } },
-  { id: 'h12', date: '2026-01-25', name: 'Aniversário de São Paulo', scope: 'municipal', storeClosures: { s1: false, s2: false, s3: false, s4: false }, optional: { s1: true, s2: false, s3: false, s4: false } },
+  { id: 'h1', date: '2026-01-01', name: 'Confraternização Universal', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true } },
+  { id: 'h2', date: '2026-02-16', name: 'Carnaval', scope: 'nacional', storeClosures: { s1: false, s2: false, s3: true, s4: true } },
+  { id: 'h3', date: '2026-04-03', name: 'Paixão de Cristo', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true } },
+  { id: 'h4', date: '2026-04-21', name: 'Tiradentes', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true } },
+  { id: 'h5', date: '2026-05-01', name: 'Dia do Trabalho', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true } },
+  { id: 'h6', date: '2026-09-07', name: 'Independência do Brasil', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true } },
+  { id: 'h7', date: '2026-10-12', name: 'Nossa Senhora Aparecida', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true } },
+  { id: 'h8', date: '2026-11-02', name: 'Finados', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true } },
+  { id: 'h9', date: '2026-11-15', name: 'Proclamação da República', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true } },
+  { id: 'h10', date: '2026-12-25', name: 'Natal', scope: 'nacional', storeClosures: { s1: true, s2: true, s3: true, s4: true } },
+  { id: 'h11', date: '2026-07-09', name: 'Revolução Constitucionalista', scope: 'estadual', storeClosures: { s1: false, s2: false, s3: false, s4: false } },
+  { id: 'h12', date: '2026-01-25', name: 'Aniversário de São Paulo', scope: 'municipal', storeClosures: { s1: false, s2: false, s3: false, s4: false } },
 ];
 
 export const rules: Rule[] = [
@@ -132,20 +132,25 @@ export const subjectOptions: { value: string; label: string }[] = [
   { value: 'funcionario', label: 'Funcionário' },
   { value: 'loja', label: 'Loja' },
   { value: 'dia', label: 'Dia' },
+  { value: 'periodo', label: 'Período' },
   { value: 'turno', label: 'Turno' },
   { value: 'feriado', label: 'Feriado' },
   { value: 'mes', label: 'Mês' },
 ];
 
-export const subjectAttributes: Record<string, { value: string; label: string; type: 'text' | 'number' | 'boolean' }[]> = {
+export const subjectAttributes: Record<string, { value: string; label: string; type: 'text' | 'number' | 'boolean' | 'date_range' }[]> = {
   funcionario: [
+    { value: 'identidade', label: 'É este funcionário', type: 'text' },
     { value: 'cargo', label: 'Cargo', type: 'text' },
     { value: 'perfil_venda', label: 'Perfil de venda', type: 'text' },
     { value: 'turno_principal', label: 'Turno principal', type: 'text' },
     { value: 'folga_fixa', label: 'Folga fixa da semana', type: 'text' },
     { value: 'carga_horaria', label: 'Carga horária semanal', type: 'number' },
+    { value: 'loja', label: 'Loja onde trabalha', type: 'text' },
+    { value: 'pode_cobrir_outras_lojas', label: 'Pode cobrir outras lojas', type: 'boolean' },
   ],
   loja: [
+    { value: 'identidade', label: 'É esta loja', type: 'text' },
     { value: 'fecha_feriado', label: 'Fecha no feriado', type: 'boolean' },
     { value: 'horario_funcionamento', label: 'Horário de funcionamento', type: 'text' },
   ],
@@ -153,6 +158,12 @@ export const subjectAttributes: Record<string, { value: string; label: string; t
     { value: 'eh_feriado', label: 'É feriado', type: 'boolean' },
     { value: 'eh_domingo', label: 'É domingo', type: 'boolean' },
     { value: 'dia_da_semana', label: 'Dia da semana', type: 'text' },
+    { value: 'semana_par_ou_impar', label: 'Semana do mês é par/ímpar', type: 'text' },
+    { value: 'dia_do_mes', label: 'Dia do mês', type: 'number' },
+  ],
+  periodo: [
+    { value: 'mes_especifico', label: 'É este mês', type: 'text' },
+    { value: 'intervalo_datas', label: 'Está entre duas datas', type: 'date_range' },
   ],
   turno: [
     { value: 'turno_manha', label: 'Manhã', type: 'text' },
@@ -222,6 +233,24 @@ export const attributeValueOptions: Record<string, { value: string; label: strin
     { value: 'Sexta', label: 'Sexta' },
     { value: 'Sábado', label: 'Sábado' },
   ],
+  semana_par_ou_impar: [
+    { value: 'par', label: 'Par' },
+    { value: 'impar', label: 'Ímpar' },
+  ],
+  mes_especifico: [
+    { value: '1', label: 'Janeiro' },
+    { value: '2', label: 'Fevereiro' },
+    { value: '3', label: 'Março' },
+    { value: '4', label: 'Abril' },
+    { value: '5', label: 'Maio' },
+    { value: '6', label: 'Junho' },
+    { value: '7', label: 'Julho' },
+    { value: '8', label: 'Agosto' },
+    { value: '9', label: 'Setembro' },
+    { value: '10', label: 'Outubro' },
+    { value: '11', label: 'Novembro' },
+    { value: '12', label: 'Dezembro' },
+  ],
   turno_manha: [{ value: 'manha', label: 'Manhã' }],
   turno_tarde: [{ value: 'tarde', label: 'Tarde' }],
   turno_noite: [{ value: 'noite', label: 'Noite' }],
@@ -244,11 +273,16 @@ export const actionTargetOptions: Record<string, { value: string; label: string 
     { value: 'min_funcionarios', label: 'Mínimo de funcionários' },
     { value: 'folga_semanal', label: 'Folga semanal' },
     { value: 'cargo_especifico', label: 'Cargo específico no turno' },
+    { value: 'min_perfil_forte_por_turno', label: 'Mínimo de perfil forte por turno' },
+    { value: 'presenca_farmaceutico', label: 'Presença obrigatória de farmacêutico' },
   ],
   limitar_quantidade: [
     { value: 'domingos_trabalhados', label: 'Domingos trabalhados no mês' },
     { value: 'dias_consecutivos', label: 'Dias consecutivos trabalhados' },
     { value: 'horas_extras', label: 'Horas extras no mês' },
+    { value: 'funcionarios_por_cargo_por_turno', label: 'Funcionários de um cargo por turno' },
+    { value: 'funcionarios_por_perfil_por_turno', label: 'Funcionários de um perfil por turno' },
+    { value: 'funcionarios_por_dia', label: 'Funcionários por dia' },
   ],
   gerar_alerta: [
     { value: 'funcionario', label: 'Funcionário' },

@@ -36,14 +36,13 @@ export interface Holiday {
   name: string;
   scope: 'nacional' | 'estadual' | 'municipal';
   storeClosures: Record<string, boolean>;
-  optional: Record<string, boolean>;
 }
 
 export type RuleType = 'fixa' | 'variavel';
 
 // SE/ENTÃO condition builder types
 
-export type ConditionSubject = 'funcionario' | 'loja' | 'dia' | 'turno' | 'feriado' | 'mes';
+export type ConditionSubject = 'funcionario' | 'loja' | 'dia' | 'periodo' | 'turno' | 'feriado' | 'mes';
 
 export type ConditionAttribute =
   | 'cargo'
@@ -51,11 +50,18 @@ export type ConditionAttribute =
   | 'turno_principal'
   | 'folga_fixa'
   | 'carga_horaria'
+  | 'identidade'
+  | 'loja'
+  | 'pode_cobrir_outras_lojas'
   | 'fecha_feriado'
   | 'horario_funcionamento'
   | 'eh_feriado'
   | 'eh_domingo'
   | 'dia_da_semana'
+  | 'semana_par_ou_impar'
+  | 'dia_do_mes'
+  | 'mes_especifico'
+  | 'intervalo_datas'
   | 'turno_manha'
   | 'turno_tarde'
   | 'turno_noite'
@@ -80,6 +86,7 @@ export interface RuleAction {
   type: ActionType;
   target: string;
   detail: string;
+  quantity?: number;
 }
 
 export interface Rule {

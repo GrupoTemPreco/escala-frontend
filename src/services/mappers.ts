@@ -58,11 +58,9 @@ export function mapEmployeeToApi(emp: Omit<Employee, 'id'>) {
 
 export function mapHolidayFromApi(row: any, storeIds: string[]): Holiday {
   const storeClosures: Record<string, boolean> = {};
-  const optional: Record<string, boolean> = {};
   storeIds.forEach((id) => {
     const cfg = (row.configuracoes ?? []).find((c: any) => String(c.loja_id) === id);
     storeClosures[id] = cfg?.loja_fecha ?? false;
-    optional[id] = cfg?.ponto_facultativo ?? false;
   });
   return {
     id: String(row.id),
@@ -70,7 +68,6 @@ export function mapHolidayFromApi(row: any, storeIds: string[]): Holiday {
     name: row.nome,
     scope: (row.tipo as Holiday['scope']) ?? 'nacional',
     storeClosures,
-    optional,
   };
 }
 
@@ -85,6 +82,7 @@ export function mapHolidayToApi(h: { name: string; date: string; scope: Holiday[
 }
 
 export function mapRuleFromApi(row: any): Rule {
+  const acao = row.acao ?? {};
   return {
     id: String(row.id),
     name: row.nome,
@@ -93,7 +91,12 @@ export function mapRuleFromApi(row: any): Rule {
     priority: row.prioridade,
     active: row.ativo,
     conditions: row.condicao?.conditions ?? [],
-    action: row.acao ?? { type: 'bloquear_combinacao', target: '', detail: '' },
+    action: {
+      type: acao.type ?? 'bloquear_combinacao',
+      target: acao.target ?? '',
+      detail: acao.detail ?? '',
+      ...(acao.quantity != null ? { quantity: Number(acao.quantity) } : {}),
+    },
   };
 }
 
@@ -103,7 +106,12 @@ export function mapRuleToApi(r: Omit<Rule, 'id'>) {
     tipo: r.type,
     nome: r.name,
     condicao: { conditions: r.conditions },
-    acao: r.action,
+    acao: {
+      type: r.action.type,
+      target: r.action.target,
+      detail: r.action.detail,
+      ...(r.action.quantity != null ? { quantity: r.action.quantity } : {}),
+    },
     prioridade: r.priority,
     ativo: r.active,
   };

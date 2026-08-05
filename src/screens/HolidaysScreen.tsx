@@ -49,7 +49,7 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
   }, [yearHolidays]);
 
   const openConfig = (h: Holiday) => {
-    setConfigHoliday({ ...h, storeClosures: { ...h.storeClosures }, optional: { ...h.optional } });
+    setConfigHoliday({ ...h, storeClosures: { ...h.storeClosures } });
   };
 
   const saveConfig = async () => {
@@ -59,7 +59,6 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
         stores.map((s) =>
           feriadosService.configurarPorLoja(configHoliday.id, s.id, {
             loja_fecha: configHoliday.storeClosures[s.id] ?? false,
-            ponto_facultativo: configHoliday.optional[s.id] ?? false,
           })
         )
       );
@@ -180,8 +179,7 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
                     <Building2 size={15} className="text-gray-500" />
                     <span className="text-sm text-gray-300">{s.name}</span>
                   </div>
-                  <div className="flex items-center gap-5">
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                       <span className="text-xs text-gray-500">Fecha</span>
                       <Toggle
                         checked={!!configHoliday.storeClosures[s.id]}
@@ -193,19 +191,6 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
                         }
                       />
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-gray-500">Facultativo</span>
-                      <Toggle
-                        checked={!!configHoliday.optional[s.id]}
-                        onChange={(c) =>
-                          setConfigHoliday({
-                            ...configHoliday,
-                            optional: { ...configHoliday.optional, [s.id]: c },
-                          })
-                        }
-                      />
-                    </div>
-                  </div>
                 </div>
               ))}
             </div>

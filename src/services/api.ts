@@ -49,6 +49,8 @@ export const escalasService = {
   remover: (id: string) => api.delete(`/escalas/${id}`),
   confirmar: (id: string) => api.post(`/escalas/${id}/confirmar`),
   gerar: (dados: unknown) => api.post('/escalas/gerar', dados),
+  confirmarPeriodo: (dados: unknown) => api.post('/escalas/confirmar-periodo', dados),
+  descartarRascunho: (dados: unknown) => api.post('/escalas/descartar-rascunho', dados),
 };
 
 // ---- Perfis de Venda ----
