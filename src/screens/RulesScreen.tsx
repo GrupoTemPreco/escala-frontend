@@ -1,4 +1,4 @@
-import { type Dispatch, type SetStateAction, useState } from 'react';
+import { type Dispatch, type SetStateAction, useState, useEffect, useCallback } from 'react';
 import type {
   ActionType,
   RuleCondition,
@@ -25,7 +25,9 @@ import { regrasService } from '@/services/api';
 import { mapRuleFromApi, mapRuleToApi } from '@/services/mappers';
 import { Modal } from '@/components/ui/Modal';
 import { Button, Badge, Input, Select, Toggle } from '@/components/ui/Form';
-import { Plus, Pencil, AlertTriangle, ListChecks, Settings2, ShieldAlert, Trash2, ArrowRight, Zap } from 'lucide-react';
+import { useToast } from '@/components/ui/Toast';
+import { extrairMensagemErro } from '@/utils/apiError';
+import { Plus, Pencil, ListChecks, Settings2, ShieldAlert, Trash2, ArrowRight, Zap } from 'lucide-react';
 
 interface RulesScreenProps {
   rules: Rule[];
@@ -34,6 +36,15 @@ interface RulesScreenProps {
   employees: Employee[];
   selectedStore: string;
 }
+
+type PendingConflict = {
+  id: string;
+  regra_a_id: string;
+  regra_b_id: string;
+  descricao_conflito?: string;
+  regra_a?: { id?: string; nome?: string; loja_id?: string | null };
+  regra_b?: { id?: string; nome?: string; loja_id?: string | null };
+};
 
 type ValueOptsCtx = {
   employees: Employee[];
@@ -136,6 +147,11 @@ function describeAction(action: RuleAction): string {
   return base;
 }
 
+function regraPertenceALoja(regra: { loja_id?: string | null } | undefined, storeId: string): boolean {
+  if (!regra) return false;
+  return regra.loja_id == null || String(regra.loja_id) === storeId;
+}
+
 export function RulesScreen({
   rules,
   setRules,
@@ -143,11 +159,11 @@ export function RulesScreen({
   employees,
   selectedStore,
 }: RulesScreenProps) {
+  const { showToast } = useToast();
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Omit<Rule, 'id'>>(emptyRule);
-  const [conflictDismissed, setConflictDismissed] = useState(false);
-  const [showConflictResolve, setShowConflictResolve] = useState(false);
+  const [pendingConflicts, setPendingConflicts] = useState<PendingConflict[]>([]);
 
   const valueCtx: ValueOptsCtx = { employees, stores, selectedStore };
 
@@ -158,6 +174,33 @@ export function RulesScreen({
 
   const fixedRules = rules.filter((r) => r.type === 'fixa');
   const variableRules = rules.filter((r) => r.type === 'variavel');
+
+  const loadConflicts = useCallback(async () => {
+    if (!selectedStore) {
+      setPendingConflicts([]);
+      return;
+    }
+    try {
+      await regrasService.verificarConflitos(selectedStore);
+      const res = await regrasService.listarConflitos('pendente');
+      setPendingConflicts((res.data ?? []) as PendingConflict[]);
+    } catch (err) {
+      console.error('Erro ao carregar conflitos:', err);
+    }
+  }, [selectedStore]);
+
+  useEffect(() => {
+    void loadConflicts();
+  }, [loadConflicts]);
+
+  const conflictsDaLoja = pendingConflicts.filter((c) => {
+    const ruleIds = new Set(
+      rules.filter((r) => r.storeId === 'todas' || r.storeId === selectedStore).map((r) => r.id)
+    );
+    const aOk = regraPertenceALoja(c.regra_a, selectedStore) || ruleIds.has(String(c.regra_a_id));
+    const bOk = regraPertenceALoja(c.regra_b, selectedStore) || ruleIds.has(String(c.regra_b_id));
+    return aOk && bOk;
+  });
 
   const openNew = () => {
     setForm({ ...emptyRule, conditions: [emptyCondition()] });
@@ -185,9 +228,10 @@ export function RulesScreen({
         setRules((prev) => [...prev, created]);
       }
       setShowModal(false);
+      showToast(editingId ? 'Regra atualizada' : 'Regra criada', 'success');
     } catch (err) {
       console.error('Erro ao salvar regra:', err);
-      alert('Não foi possível salvar a regra.');
+      showToast(extrairMensagemErro(err, 'Não foi possível salvar a regra.'), 'error');
     }
   };
 
@@ -201,31 +245,46 @@ export function RulesScreen({
       setRules((prev) => prev.map((r) => (r.id === id ? updated : r)));
     } catch (err) {
       console.error('Erro ao atualizar regra:', err);
+      showToast(extrairMensagemErro(err, 'Não foi possível atualizar a regra.'), 'error');
     }
+  };
+
+  const keepConflictAnyway = async (conflictId: string) => {
+    try {
+      await regrasService.resolverConflito(conflictId, { resolucao: 'manter_desconsiderando_uma' });
+      setPendingConflicts((prev) => prev.filter((c) => c.id !== conflictId));
+      showToast('Conflito marcado como resolvido', 'neutral');
+    } catch (err) {
+      console.error('Erro ao resolver conflito:', err);
+      showToast(extrairMensagemErro(err, 'Não foi possível resolver o conflito.'), 'error');
+    }
+  };
+
+  const nomeRegra = (c: PendingConflict, side: 'a' | 'b') => {
+    const embed = side === 'a' ? c.regra_a : c.regra_b;
+    if (embed?.nome) return embed.nome;
+    const id = side === 'a' ? c.regra_a_id : c.regra_b_id;
+    return rules.find((r) => r.id === String(id))?.name ?? 'Regra';
   };
 
   const storeName = (id: string) => (id === 'todas' ? 'Todas as lojas' : stores.find((s) => s.id === id)?.name ?? '—');
 
-  // Condition handlers
   const updateCondition = (condId: string, patch: Partial<RuleCondition>) => {
     setForm((prev) => ({
       ...prev,
       conditions: prev.conditions.map((c) => {
         if (c.id !== condId) return c;
         const updated = { ...c, ...patch };
-        // When subject changes, reset attribute to first available and reset operator/value
         if (patch.subject && patch.subject !== c.subject) {
           const firstAttr = subjectAttributes[patch.subject]?.[0];
           if (firstAttr) {
             updated.attribute = firstAttr.value as ConditionAttribute;
-            updated.operator = (firstAttr.type === 'number' ? 'maior_que' : 'e') as ConditionOperator;
+            updated.operator = getOperatorsForAttribute(patch.subject, firstAttr.value)[0]?.value as ConditionOperator;
             updated.value = '';
           }
         }
-        // When attribute changes, reset operator and value to match new type
         if (patch.attribute && patch.attribute !== c.attribute) {
-          const attrType = getAttributeType(c.subject, patch.attribute);
-          updated.operator = (attrType === 'number' ? 'maior_que' : 'e') as ConditionOperator;
+          updated.operator = getOperatorsForAttribute(updated.subject, patch.attribute)[0]?.value as ConditionOperator;
           updated.value = '';
         }
         return updated;
@@ -236,17 +295,13 @@ export function RulesScreen({
   const addCondition = () => {
     setForm((prev) => ({
       ...prev,
-      conditions: [...prev.conditions, { ...emptyCondition(), connector: 'E' }],
+      conditions: [...prev.conditions, { ...emptyCondition(), connector: 'E' as const }],
     }));
   };
 
   const removeCondition = (condId: string) => {
     setForm((prev) => {
       const next = prev.conditions.filter((c) => c.id !== condId);
-      // Remove connector from the first remaining condition
-      if (next.length > 0 && next[0].connector) {
-        next[0] = { ...next[0], connector: undefined };
-      }
       return { ...prev, conditions: next.length > 0 ? next : [emptyCondition()] };
     });
   };
@@ -277,7 +332,6 @@ export function RulesScreen({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Badge color="gray">P{r.priority}</Badge>
           {r.active ? <Badge color="green">Ativa</Badge> : <Badge color="gray">Inativa</Badge>}
         </div>
       </div>
@@ -322,38 +376,40 @@ export function RulesScreen({
       </div>
 
       <div className="flex-1 overflow-auto px-6 py-4 space-y-6">
-        {/* Conflict alert */}
-        {!conflictDismissed && (
-          <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4">
-            <div className="flex items-start gap-3">
-              <ShieldAlert size={20} className="text-red-400 shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <h3 className="text-sm font-semibold text-red-200 mb-1">Conflito entre regras detectado</h3>
-                <p className="text-xs text-red-300/80 mb-3">
-                  A regra <span className="font-medium">"Folga aos domingos (mín. 1/mês)"</span> conflita com{' '}
-                  <span className="font-medium">"Mín. 3 funcionários por turno"</span> — pode não haver funcionários
-                  suficientes nos domingos de folga.
-                </p>
-                <div className="flex items-center gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => openEdit(rules[3])}>
-                    <Pencil size={13} /> Editar regra
-                  </Button>
-                  <Button variant="danger" size="sm" onClick={() => setShowConflictResolve(true)}>
-                    Manter mesmo assim
-                  </Button>
+        {conflictsDaLoja.map((c) => {
+          const regraA = rules.find((r) => r.id === String(c.regra_a_id));
+          return (
+            <div key={c.id} className="bg-red-500/10 border border-red-500/30 rounded-xl p-4">
+              <div className="flex items-start gap-3">
+                <ShieldAlert size={20} className="text-red-400 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <h3 className="text-sm font-semibold text-red-200 mb-1">Conflito entre regras detectado</h3>
+                  <p className="text-xs text-red-300/80 mb-3">
+                    A regra <span className="font-medium">"{nomeRegra(c, 'a')}"</span> conflita com{' '}
+                    <span className="font-medium">"{nomeRegra(c, 'b')}"</span>
+                    {c.descricao_conflito ? ` — ${c.descricao_conflito}` : '.'}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        if (regraA) openEdit(regraA);
+                      }}
+                      disabled={!regraA}
+                    >
+                      <Pencil size={13} /> Editar regra
+                    </Button>
+                    <Button variant="danger" size="sm" onClick={() => void keepConflictAnyway(c.id)}>
+                      Manter mesmo assim
+                    </Button>
+                  </div>
                 </div>
               </div>
-              <button
-                onClick={() => setConflictDismissed(true)}
-                className="text-red-400/60 hover:text-red-300 transition-colors shrink-0"
-              >
-                ✕
-              </button>
             </div>
-          </div>
-        )}
+          );
+        })}
 
-        {/* Fixed rules */}
         <div>
           <div className="flex items-center gap-2 mb-3">
             <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
@@ -365,7 +421,6 @@ export function RulesScreen({
           </div>
         </div>
 
-        {/* Variable rules */}
         <div>
           <div className="flex items-center gap-2 mb-3">
             <div className="w-1.5 h-1.5 rounded-full bg-amber-500" />
@@ -378,7 +433,6 @@ export function RulesScreen({
         </div>
       </div>
 
-      {/* Add/Edit modal — SE/ENTÃO builder */}
       <Modal
         open={showModal}
         onClose={() => setShowModal(false)}
@@ -387,12 +441,11 @@ export function RulesScreen({
         footer={
           <>
             <Button variant="secondary" onClick={() => setShowModal(false)}>Cancelar</Button>
-            <Button onClick={save}>{editingId ? 'Salvar' : 'Cadastrar'}</Button>
+            <Button onClick={() => void save()}>{editingId ? 'Salvar' : 'Cadastrar'}</Button>
           </>
         }
       >
         <div className="space-y-5">
-          {/* Top fields */}
           <div className="grid grid-cols-2 gap-4">
             <Select
               label="Tipo"
@@ -411,14 +464,10 @@ export function RulesScreen({
             />
           </div>
           <Input label="Nome da regra" value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="Ex: Balconistas fortes não juntos" />
-          <div className="grid grid-cols-2 gap-4">
-            <Input label="Prioridade" type="number" value={String(form.priority)} onChange={(v) => setForm({ ...form, priority: Number(v) })} />
-            <div className="flex items-end pb-2">
-              <Toggle label="Regra ativa" checked={form.active} onChange={(c) => setForm({ ...form, active: c })} />
-            </div>
+          <div className="flex items-end pb-2">
+            <Toggle label="Regra ativa" checked={form.active} onChange={(c) => setForm({ ...form, active: c })} />
           </div>
 
-          {/* SE block */}
           <div className="bg-gray-800/30 border border-gray-700 rounded-xl p-4">
             <div className="flex items-center gap-2 mb-3">
               <div className="w-6 h-6 rounded-md bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
@@ -437,7 +486,6 @@ export function RulesScreen({
 
                 return (
                   <div key={cond.id}>
-                    {/* Connector row between conditions */}
                     {idx > 0 && (
                       <div className="flex items-center gap-2 py-1.5 pl-1">
                         <select
@@ -454,25 +502,21 @@ export function RulesScreen({
 
                     <div className="flex items-start gap-2">
                       <div className={`grid gap-2 flex-1 ${attrType === 'date_range' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5' : 'grid-cols-4'}`}>
-                        {/* Subject */}
                         <Select
                           value={cond.subject}
                           onChange={(v) => updateCondition(cond.id, { subject: v as ConditionSubject })}
                           options={subjectOptions}
                         />
-                        {/* Attribute */}
                         <Select
                           value={cond.attribute}
                           onChange={(v) => updateCondition(cond.id, { attribute: v as ConditionAttribute })}
                           options={availableAttrs.map((a) => ({ value: a.value, label: a.label }))}
                         />
-                        {/* Operator */}
                         <Select
                           value={cond.operator}
                           onChange={(v) => updateCondition(cond.id, { operator: v as ConditionOperator })}
                           options={operators}
                         />
-                        {/* Value */}
                         {attrType === 'date_range' ? (
                           <div className="flex items-center gap-2 sm:col-span-2">
                             <input
@@ -549,12 +593,10 @@ export function RulesScreen({
             </button>
           </div>
 
-          {/* Arrow */}
           <div className="flex justify-center">
             <ArrowRight size={20} className="text-gray-600 rotate-90" />
           </div>
 
-          {/* ENTÃO block */}
           <div className="bg-gray-800/30 border border-gray-700 rounded-xl p-4">
             <div className="flex items-center gap-2 mb-3">
               <div className="w-6 h-6 rounded-md bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
@@ -604,53 +646,6 @@ export function RulesScreen({
                 placeholder="Ex: Evitar dois balconistas fortes no mesmo turno"
               />
             </div>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Conflict resolve modal */}
-      <Modal
-        open={showConflictResolve}
-        onClose={() => setShowConflictResolve(false)}
-        title="Resolver conflito de regras"
-        maxWidth="max-w-md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setShowConflictResolve(false)}>Cancelar</Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                setConflictDismissed(true);
-                setShowConflictResolve(false);
-              }}
-            >
-              Confirmar
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div className="flex items-start gap-3 bg-amber-500/10 border border-amber-500/30 rounded-lg p-3">
-            <AlertTriangle size={18} className="text-amber-400 shrink-0 mt-0.5" />
-            <p className="text-sm text-amber-200">
-              Qual regra deve ser desconsiderada quando houver conflito?
-            </p>
-          </div>
-          <div className="space-y-2">
-            <label className="flex items-center gap-3 bg-gray-800/50 border border-gray-700 rounded-lg p-3 cursor-pointer hover:bg-gray-800 transition-colors">
-              <input type="radio" name="conflict" defaultChecked className="text-blue-500" />
-              <div>
-                <p className="text-sm text-gray-200 font-medium">Folga aos domingos (mín. 1/mês)</p>
-                <p className="text-xs text-gray-500">Variável · Prioridade 3</p>
-              </div>
-            </label>
-            <label className="flex items-center gap-3 bg-gray-800/50 border border-gray-700 rounded-lg p-3 cursor-pointer hover:bg-gray-800 transition-colors">
-              <input type="radio" name="conflict" className="text-blue-500" />
-              <div>
-                <p className="text-sm text-gray-200 font-medium">Mín. 3 funcionários por turno</p>
-                <p className="text-xs text-gray-500">Variável · Prioridade 2</p>
-              </div>
-            </label>
           </div>
         </div>
       </Modal>

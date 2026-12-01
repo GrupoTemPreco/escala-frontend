@@ -1,10 +1,13 @@
 import { type Dispatch, type SetStateAction, useState } from 'react';
-import type { Employee, Store } from '@/types';
+import type { Employee, Store, WorkRegime } from '@/types';
 import { roleOptions, shiftOptions, weekDays } from '@/data/mock';
 import { funcionariosService, perfisVendaService } from '@/services/api';
 import { mapEmployeeFromApi, mapEmployeeToApi } from '@/services/mappers';
 import { Modal } from '@/components/ui/Modal';
 import { Button, Badge, Input, Select, Checkbox } from '@/components/ui/Form';
+import { useToast } from '@/components/ui/Toast';
+import { extrairMensagemErro } from '@/utils/apiError';
+import { VacationSection } from '@/components/employees/VacationSection';
 import { UserPlus, Pencil, UserX, UserCheck, Search, Tags } from 'lucide-react';
 
 type SalesProfileItem = { id: string; name: string; weight: number };
@@ -29,7 +32,19 @@ const emptyEmployee: Omit<Employee, 'id'> = {
   canCoverOtherStores: false,
   status: 'ativo',
   phone: '',
+  horarioPadrao: null,
+  regime: '6x1',
 };
+
+const REGIME_OPTIONS = [
+  { value: '6x1', label: '6x1 (6 dias trabalhados, 1 folga)' },
+  { value: '5x2', label: '5x2 (5 dias trabalhados, 2 folgas)' },
+];
+// Carga padrão sugerida ao trocar o regime (pode ser editada depois)
+const CARGA_PADRAO: Record<WorkRegime, number> = { '6x1': 44, '5x2': 40 };
+
+const HORARIO_CHIPS = ['07:00', '09:00', '12:00', '13:40'];
+const HORARIO_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function EmployeesScreen({
   employees,
@@ -38,12 +53,13 @@ export function EmployeesScreen({
   salesProfiles,
   setSalesProfiles,
 }: EmployeesScreenProps) {
+  const { showToast } = useToast();
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Omit<Employee, 'id'>>(emptyEmployee);
   const [search, setSearch] = useState('');
   const [showProfileModal, setShowProfileModal] = useState(false);
-  const [profileForm, setProfileForm] = useState({ name: '', weight: 1 });
+  const [profileForm, setProfileForm] = useState({ name: '' });
 
   const storeOptions = stores.map((s) => ({ value: s.id, label: s.name }));
 
@@ -69,20 +85,27 @@ export function EmployeesScreen({
   };
 
   const save = async () => {
+    const horario = form.horarioPadrao?.trim() || null;
+    if (horario && !HORARIO_RE.test(horario)) {
+      showToast('Horário inválido, use formato HH:MM', 'error');
+      return;
+    }
     try {
+      const payload = { ...form, horarioPadrao: horario };
       if (editingId) {
-        const res = await funcionariosService.atualizar(editingId, mapEmployeeToApi(form));
+        const res = await funcionariosService.atualizar(editingId, mapEmployeeToApi(payload));
         const updated = mapEmployeeFromApi(res.data);
         setEmployees((prev) => prev.map((e) => (e.id === editingId ? updated : e)));
       } else {
-        const res = await funcionariosService.criar(mapEmployeeToApi(form));
+        const res = await funcionariosService.criar(mapEmployeeToApi(payload));
         const created = mapEmployeeFromApi(res.data);
         setEmployees((prev) => [...prev, created]);
       }
       setShowModal(false);
+      showToast(editingId ? 'Funcionário atualizado' : 'Funcionário criado', 'success');
     } catch (err) {
       console.error('Erro ao salvar funcionário:', err);
-      alert('Não foi possível salvar o funcionário. Veja o console para detalhes.');
+      showToast(extrairMensagemErro(err, 'Não foi possível salvar o funcionário.'), 'error');
     }
   };
 
@@ -96,6 +119,7 @@ export function EmployeesScreen({
       setEmployees((prev) => prev.map((e) => (e.id === id ? updated : e)));
     } catch (err) {
       console.error('Erro ao atualizar funcionário:', err);
+      showToast(extrairMensagemErro(err, 'Não foi possível atualizar o funcionário.'), 'error');
     }
   };
 
@@ -103,13 +127,17 @@ export function EmployeesScreen({
 
   const saveProfile = async () => {
     try {
-      const res = await perfisVendaService.criar({ nome: profileForm.name, peso: profileForm.weight });
-      setSalesProfiles((prev) => [...prev, { id: String(res.data.id), name: res.data.nome, weight: res.data.peso }]);
-      setProfileForm({ name: '', weight: 1 });
+      const res = await perfisVendaService.criar({ nome: profileForm.name });
+      setSalesProfiles((prev) => [
+        ...prev,
+        { id: String(res.data.id), name: res.data.nome, weight: res.data.peso ?? 1 },
+      ]);
+      setProfileForm({ name: '' });
       setShowProfileModal(false);
+      showToast('Perfil de venda criado', 'success');
     } catch (err) {
       console.error('Erro ao criar perfil:', err);
-      alert('Não foi possível criar o perfil de venda.');
+      showToast(extrairMensagemErro(err, 'Não foi possível criar o perfil de venda.'), 'error');
     }
   };
 
@@ -224,6 +252,40 @@ export function EmployeesScreen({
             placeholder="Selecione..."
           />
           <Select label="Turno principal" value={form.shift} onChange={(v) => setForm({ ...form, shift: v as Employee['shift'] })} options={shiftOptions} />
+          <div>
+            <Input
+              label="Horário padrão"
+              value={form.horarioPadrao ?? ''}
+              onChange={(v) => setForm({ ...form, horarioPadrao: v || null })}
+              placeholder="07:00"
+            />
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {HORARIO_CHIPS.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => setForm({ ...form, horarioPadrao: h })}
+                  className={`text-[11px] px-2 py-1 rounded-md border transition-colors ${
+                    form.horarioPadrao === h
+                      ? 'bg-blue-500/20 border-blue-500/40 text-blue-300'
+                      : 'bg-gray-800 border-gray-700 text-gray-400 hover:border-gray-600'
+                  }`}
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Select
+            label="Regime de jornada"
+            value={form.regime}
+            onChange={(v) => {
+              const regime = v as WorkRegime;
+              const cargaEraPadrao = form.weeklyHours === CARGA_PADRAO[form.regime];
+              setForm({ ...form, regime, weeklyHours: cargaEraPadrao ? CARGA_PADRAO[regime] : form.weeklyHours });
+            }}
+            options={REGIME_OPTIONS}
+          />
           <Input label="Carga horária semanal (h)" type="number" value={String(form.weeklyHours)} onChange={(v) => setForm({ ...form, weeklyHours: Number(v) })} />
           <Select label="Folga fixa da semana" value={form.fixedDayOff} onChange={(v) => setForm({ ...form, fixedDayOff: v })} options={weekDays.map((d) => ({ value: d, label: d }))} />
           <Input label="Telefone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} placeholder="(11) 99999-9999" />
@@ -231,6 +293,11 @@ export function EmployeesScreen({
           <div className="col-span-2 pt-2">
             <Checkbox label="Pode cobrir outras lojas" checked={form.canCoverOtherStores} onChange={(c) => setForm({ ...form, canCoverOtherStores: c })} />
           </div>
+          {editingId ? (
+            <VacationSection employeeId={editingId} />
+          ) : (
+            <p className="col-span-2 text-xs text-gray-500 border-t border-gray-800 pt-3">Salve o funcionário para cadastrar férias.</p>
+          )}
         </div>
       </Modal>
 
@@ -246,8 +313,7 @@ export function EmployeesScreen({
         }
       >
         <div className="space-y-4">
-          <Input label="Nome do perfil" value={profileForm.name} onChange={(v) => setProfileForm({ ...profileForm, name: v })} placeholder="Ex: Forte, Médio, Técnico..." />
-          <Input label="Peso" type="number" value={String(profileForm.weight)} onChange={(v) => setProfileForm({ ...profileForm, weight: Number(v) })} />
+          <Input label="Nome do perfil" value={profileForm.name} onChange={(v) => setProfileForm({ name: v })} placeholder="Ex: Forte, Médio, Técnico..." />
         </div>
       </Modal>
     </div>

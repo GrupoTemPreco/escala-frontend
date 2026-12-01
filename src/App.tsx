@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
-import type { DayType, Employee, Holiday, Rule, Screen, Store } from '@/types';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import type { Employee, Holiday, Rule, Screen, Store } from '@/types';
 import { lojasService, funcionariosService, feriadosService, regrasService, escalasService, perfisVendaService } from '@/services/api';
 import { mapStoreFromApi, mapEmployeeFromApi, mapHolidayFromApi, mapRuleFromApi } from '@/services/mappers';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Topbar } from '@/components/layout/Topbar';
-import { CalendarScreen } from '@/screens/CalendarScreen';
+import { CalendarScreen, type ScheduleMap } from '@/screens/CalendarScreen';
 import { EmployeesScreen } from '@/screens/EmployeesScreen';
 import { StoresScreen } from '@/screens/StoresScreen';
 import { HolidaysScreen } from '@/screens/HolidaysScreen';
@@ -32,7 +32,12 @@ function App() {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(2026);
 
-  const [schedule, setSchedule] = useState<Record<string, Record<number, { tipo: DayType; escalaId: string | null }>>>({});
+  const [schedule, setSchedule] = useState<ScheduleMap>({});
+  const scheduleFetchIdRef = useRef(0);
+
+  const invalidateScheduleFetches = useCallback(() => {
+    scheduleFetchIdRef.current += 1;
+  }, []);
 
   // Busca as lojas reais do backend assim que o app carrega
   useEffect(() => {
@@ -82,19 +87,33 @@ function App() {
 
   useEffect(() => {
     if (!selectedStore) return;
+    const fetchId = ++scheduleFetchIdRef.current;
+    let cancelled = false;
     escalasService
       .listar(selectedStore, selectedMonth + 1, selectedYear)
       .then((res) => {
-        const novoSchedule: Record<string, Record<number, { tipo: DayType; escalaId: string | null }>> = {};
+        if (cancelled || fetchId !== scheduleFetchIdRef.current) return;
+        const novoSchedule: ScheduleMap = {};
         res.data.forEach((row: any) => {
           const dia = Number(row.data.slice(8, 10));
           const funcId = String(row.funcionario_id);
           if (!novoSchedule[funcId]) novoSchedule[funcId] = {};
-          novoSchedule[funcId][dia] = { tipo: row.tipo, escalaId: String(row.id) };
+          novoSchedule[funcId][dia] = {
+            tipo: row.tipo,
+            escalaId: String(row.id),
+            horario: row.horario ?? null,
+          };
         });
         setSchedule(novoSchedule);
       })
-      .catch((err) => console.error('Erro ao buscar escalas:', err));
+      .catch((err) => {
+        if (!cancelled && fetchId === scheduleFetchIdRef.current) {
+          console.error('Erro ao buscar escalas:', err);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedStore, selectedMonth, selectedYear]);
 
   const meta = screenMeta[screen];
@@ -130,6 +149,7 @@ function App() {
               selectedYear={selectedYear}
               schedule={schedule}
               setSchedule={setSchedule}
+              invalidateScheduleFetches={invalidateScheduleFetches}
               onNavigateToRegras={() => setScreen('regras')}
             />
           )}

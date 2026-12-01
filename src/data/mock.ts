@@ -11,14 +11,14 @@ export const stores: Store[] = [
 ];
 
 export const employees: Employee[] = [
-  { id: 'e1', name: 'Ana Souza', registration: '10231', role: 'Balconista', storeId: 's1', salesProfileId: '', shift: 'manha', weeklyHours: 44, fixedDayOff: 'Terça', canCoverOtherStores: true, status: 'ativo', phone: '(11) 98888-1111' },
-  { id: 'e2', name: 'Bruno Lima', registration: '10232', role: 'Balconista', storeId: 's1', salesProfileId: '', shift: 'tarde', weeklyHours: 44, fixedDayOff: 'Quarta', canCoverOtherStores: false, status: 'ativo', phone: '(11) 98888-2222' },
-  { id: 'e3', name: 'Carla Dias', registration: '10233', role: 'Farmacêutico', storeId: 's1', salesProfileId: '', shift: 'manha', weeklyHours: 40, fixedDayOff: 'Domingo', canCoverOtherStores: false, status: 'ativo', phone: '(11) 98888-3333' },
-  { id: 'e4', name: 'Diego Martins', registration: '10234', role: 'Gerente', storeId: 's1', salesProfileId: '', shift: 'tarde', weeklyHours: 44, fixedDayOff: 'Sábado', canCoverOtherStores: false, status: 'ativo', phone: '(11) 98888-4444' },
-  { id: 'e5', name: 'Eva Ribeiro', registration: '10235', role: 'Balconista', storeId: 's1', salesProfileId: '', shift: 'noite', weeklyHours: 36, fixedDayOff: 'Segunda', canCoverOtherStores: true, status: 'ativo', phone: '(11) 98888-5555' },
-  { id: 'e6', name: 'Felipe Castro', registration: '10236', role: 'Balconista', storeId: 's2', salesProfileId: '', shift: 'manha', weeklyHours: 44, fixedDayOff: 'Quinta', canCoverOtherStores: true, status: 'ativo', phone: '(11) 98888-6666' },
-  { id: 'e7', name: 'Gina Pereira', registration: '10237', role: 'Farmacêutico', storeId: 's2', salesProfileId: '', shift: 'tarde', weeklyHours: 40, fixedDayOff: 'Domingo', canCoverOtherStores: false, status: 'ativo', phone: '(11) 98888-7777' },
-  { id: 'e8', name: 'Hugo Nunes', registration: '10238', role: 'Gerente', storeId: 's2', salesProfileId: '', shift: 'manha', weeklyHours: 44, fixedDayOff: 'Sábado', canCoverOtherStores: false, status: 'inativo', phone: '(11) 98888-8888' },
+  { id: 'e1', name: 'Ana Souza', registration: '10231', role: 'Balconista', storeId: 's1', salesProfileId: '', regime: '6x1', shift: 'manha', weeklyHours: 44, fixedDayOff: 'Terça', canCoverOtherStores: true, status: 'ativo', phone: '(11) 98888-1111' },
+  { id: 'e2', name: 'Bruno Lima', registration: '10232', role: 'Balconista', storeId: 's1', salesProfileId: '', regime: '6x1', shift: 'tarde', weeklyHours: 44, fixedDayOff: 'Quarta', canCoverOtherStores: false, status: 'ativo', phone: '(11) 98888-2222' },
+  { id: 'e3', name: 'Carla Dias', registration: '10233', role: 'Farmacêutico', storeId: 's1', salesProfileId: '', regime: '6x1', shift: 'manha', weeklyHours: 40, fixedDayOff: 'Domingo', canCoverOtherStores: false, status: 'ativo', phone: '(11) 98888-3333' },
+  { id: 'e4', name: 'Diego Martins', registration: '10234', role: 'Gerente', storeId: 's1', salesProfileId: '', regime: '6x1', shift: 'tarde', weeklyHours: 44, fixedDayOff: 'Sábado', canCoverOtherStores: false, status: 'ativo', phone: '(11) 98888-4444' },
+  { id: 'e5', name: 'Eva Ribeiro', registration: '10235', role: 'Balconista', storeId: 's1', salesProfileId: '', regime: '6x1', shift: 'noite', weeklyHours: 36, fixedDayOff: 'Segunda', canCoverOtherStores: true, status: 'ativo', phone: '(11) 98888-5555' },
+  { id: 'e6', name: 'Felipe Castro', registration: '10236', role: 'Balconista', storeId: 's2', salesProfileId: '', regime: '6x1', shift: 'manha', weeklyHours: 44, fixedDayOff: 'Quinta', canCoverOtherStores: true, status: 'ativo', phone: '(11) 98888-6666' },
+  { id: 'e7', name: 'Gina Pereira', registration: '10237', role: 'Farmacêutico', storeId: 's2', salesProfileId: '', regime: '6x1', shift: 'tarde', weeklyHours: 40, fixedDayOff: 'Domingo', canCoverOtherStores: false, status: 'ativo', phone: '(11) 98888-7777' },
+  { id: 'e8', name: 'Hugo Nunes', registration: '10238', role: 'Gerente', storeId: 's2', salesProfileId: '', regime: '6x1', shift: 'manha', weeklyHours: 44, fixedDayOff: 'Sábado', canCoverOtherStores: false, status: 'inativo', phone: '(11) 98888-8888' },
 ];
 
 export const holidays: Holiday[] = [
@@ -146,6 +146,7 @@ export const subjectAttributes: Record<string, { value: string; label: string; t
     { value: 'turno_principal', label: 'Turno principal', type: 'text' },
     { value: 'folga_fixa', label: 'Folga fixa da semana', type: 'text' },
     { value: 'carga_horaria', label: 'Carga horária semanal', type: 'number' },
+    { value: 'regime_jornada', label: 'Regime de jornada', type: 'text' },
     { value: 'loja', label: 'Loja onde trabalha', type: 'text' },
     { value: 'pode_cobrir_outras_lojas', label: 'Pode cobrir outras lojas', type: 'boolean' },
   ],
@@ -209,6 +210,10 @@ export const attributeValueOptions: Record<string, { value: string; label: strin
     { value: 'medio', label: 'Médio' },
     { value: 'tecnico', label: 'Técnico' },
     { value: 'aprendiz', label: 'Aprendiz' },
+  ],
+  regime_jornada: [
+    { value: '6x1', label: '6x1' },
+    { value: '5x2', label: '5x2' },
   ],
   turno_principal: [
     { value: 'manha', label: 'Manhã' },

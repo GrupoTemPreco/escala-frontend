@@ -1,10 +1,12 @@
 import { type Dispatch, type SetStateAction, useState, useMemo } from 'react';
 import type { Holiday, Store } from '@/types';
 import { feriadosService } from '@/services/api';
-import { mapHolidayToApi } from '@/services/mappers';
+import { mapHolidayFromApi, mapHolidayToApi } from '@/services/mappers';
 import { Modal } from '@/components/ui/Modal';
 import { Button, Badge, Input, Select, Toggle } from '@/components/ui/Form';
-import { Plus, PartyPopper, Building2, Calendar } from 'lucide-react';
+import { useToast } from '@/components/ui/Toast';
+import { extrairMensagemErro } from '@/utils/apiError';
+import { Plus, PartyPopper, Building2, Calendar, Pencil } from 'lucide-react';
 
 interface HolidaysScreenProps {
   holidays: Holiday[];
@@ -26,15 +28,20 @@ function formatDate(dateStr: string) {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+const emptyForm = { name: '', date: '', scope: 'nacional' as Holiday['scope'] };
+
 export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: HolidaysScreenProps) {
-  const [showModal, setShowModal] = useState(false);
+  const { showToast } = useToast();
+  const [showFormModal, setShowFormModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState(emptyForm);
   const [configHoliday, setConfigHoliday] = useState<Holiday | null>(null);
-  const [newHoliday, setNewHoliday] = useState({ name: '', date: '', scope: 'nacional' as Holiday['scope'] });
 
   const yearHolidays = useMemo(
-    () => holidays
-      .filter((h) => new Date(h.date + 'T00:00:00').getFullYear() === selectedYear)
-      .sort((a, b) => a.date.localeCompare(b.date)),
+    () =>
+      holidays
+        .filter((h) => new Date(h.date + 'T00:00:00').getFullYear() === selectedYear)
+        .sort((a, b) => a.date.localeCompare(b.date)),
     [holidays, selectedYear]
   );
 
@@ -52,6 +59,20 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
     setConfigHoliday({ ...h, storeClosures: { ...h.storeClosures } });
   };
 
+  const openNew = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+    setShowFormModal(true);
+  };
+
+  const openEdit = (h: Holiday, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (h.personalizado === false) return;
+    setEditingId(h.id);
+    setForm({ name: h.name, date: h.date, scope: h.scope });
+    setShowFormModal(true);
+  };
+
   const saveConfig = async () => {
     if (!configHoliday) return;
     try {
@@ -64,24 +85,46 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
       );
       setHolidays((prev) => prev.map((h) => (h.id === configHoliday.id ? configHoliday : h)));
       setConfigHoliday(null);
+      showToast('Configuração salva', 'success');
     } catch (err) {
       console.error('Erro ao salvar configuração do feriado:', err);
-      alert('Não foi possível salvar a configuração.');
+      showToast(extrairMensagemErro(err, 'Não foi possível salvar a configuração.'), 'error');
     }
   };
 
-  const addHoliday = async () => {
-    if (!newHoliday.name || !newHoliday.date) return;
+  const saveHoliday = async () => {
+    if (!form.name || !form.date) return;
     try {
-      await feriadosService.criar(mapHolidayToApi(newHoliday));
-      // Recarregar a lista após criar (o componente pai pode expor uma função de reload,
-      // ou simplesmente refazer o fetch aqui mesmo se preferir manter local)
-      setNewHoliday({ name: '', date: '', scope: 'nacional' });
-      setShowModal(false);
-      window.location.reload(); // solução simples por ora — depois trocamos por um reload de estado só
+      if (editingId) {
+        const res = await feriadosService.atualizar(editingId, mapHolidayToApi(form));
+        const prev = holidays.find((h) => h.id === editingId);
+        setHolidays((list) =>
+          list.map((h) =>
+            h.id === editingId
+              ? {
+                  ...h,
+                  name: res.data.nome ?? form.name,
+                  date: res.data.data ?? form.date,
+                  scope: (res.data.tipo as Holiday['scope']) ?? form.scope,
+                  personalizado: true,
+                  storeClosures: prev?.storeClosures ?? h.storeClosures,
+                }
+              : h
+          )
+        );
+        showToast('Feriado atualizado', 'success');
+      } else {
+        const res = await feriadosService.criar(mapHolidayToApi(form));
+        const mapped = mapHolidayFromApi(res.data, stores.map((s) => s.id));
+        setHolidays((prev) => [...prev, mapped]);
+        showToast('Feriado criado', 'success');
+      }
+      setForm(emptyForm);
+      setEditingId(null);
+      setShowFormModal(false);
     } catch (err) {
-      console.error('Erro ao adicionar feriado:', err);
-      alert('Não foi possível adicionar o feriado.');
+      console.error('Erro ao salvar feriado:', err);
+      showToast(extrairMensagemErro(err, 'Não foi possível salvar o feriado.'), 'error');
     }
   };
 
@@ -92,9 +135,10 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
       await feriadosService.remover(configHoliday.id);
       setHolidays((prev) => prev.filter((h) => h.id !== configHoliday.id));
       setConfigHoliday(null);
+      showToast('Feriado excluído', 'neutral');
     } catch (err) {
       console.error('Erro ao remover feriado:', err);
-      alert('Não foi possível remover o feriado.');
+      showToast(extrairMensagemErro(err, 'Não foi possível remover o feriado.'), 'error');
     }
   };
 
@@ -106,7 +150,7 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
           <span className="text-sm text-gray-400">Feriados de {selectedYear}</span>
           <Badge color="gray">{yearHolidays.length}</Badge>
         </div>
-        <Button size="sm" onClick={() => setShowModal(true)}>
+        <Button size="sm" onClick={openNew}>
           <Plus size={14} /> Adicionar Feriado
         </Button>
       </div>
@@ -121,21 +165,34 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {hs.map((h) => {
                   const cfg = scopeConfig[h.scope];
+                  const canEdit = h.personalizado !== false;
                   return (
-                    <button
+                    <div
                       key={h.id}
-                      onClick={() => openConfig(h)}
                       className="text-left bg-gray-900 border border-gray-800 rounded-xl p-4 hover:border-gray-700 transition-colors group"
                     >
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <PartyPopper size={16} className="text-gray-500" />
-                          <span className="text-sm font-medium text-gray-200">{h.name}</span>
+                      <button type="button" onClick={() => openConfig(h)} className="w-full text-left">
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <PartyPopper size={16} className="text-gray-500" />
+                            <span className="text-sm font-medium text-gray-200">{h.name}</span>
+                          </div>
+                          <Badge color={cfg.color}>{cfg.label}</Badge>
                         </div>
-                        <Badge color={cfg.color}>{cfg.label}</Badge>
-                      </div>
-                      <p className="text-xs text-gray-500">{formatDate(h.date)}</p>
-                    </button>
+                        <p className="text-xs text-gray-500">{formatDate(h.date)}</p>
+                      </button>
+                      {canEdit && (
+                        <div className="mt-3 pt-3 border-t border-gray-800 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => openEdit(h, e)}
+                            className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-white px-2 py-1.5 rounded-lg hover:bg-gray-800 transition-colors"
+                          >
+                            <Pencil size={13} /> Editar
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -149,7 +206,6 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
         </div>
       </div>
 
-      {/* Config modal */}
       <Modal
         open={!!configHoliday}
         onClose={() => setConfigHoliday(null)}
@@ -157,9 +213,13 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
         maxWidth="max-w-lg"
         footer={
           <>
-            <Button variant="danger" onClick={deleteHoliday}>Excluir feriado</Button>
-            <Button variant="secondary" onClick={() => setConfigHoliday(null)}>Cancelar</Button>
-            <Button onClick={saveConfig}>Salvar</Button>
+            <Button variant="danger" onClick={() => void deleteHoliday()}>
+              Excluir feriado
+            </Button>
+            <Button variant="secondary" onClick={() => setConfigHoliday(null)}>
+              Cancelar
+            </Button>
+            <Button onClick={() => void saveConfig()}>Salvar</Button>
           </>
         }
       >
@@ -180,17 +240,17 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
                     <span className="text-sm text-gray-300">{s.name}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                      <span className="text-xs text-gray-500">Fecha</span>
-                      <Toggle
-                        checked={!!configHoliday.storeClosures[s.id]}
-                        onChange={(c) =>
-                          setConfigHoliday({
-                            ...configHoliday,
-                            storeClosures: { ...configHoliday.storeClosures, [s.id]: c },
-                          })
-                        }
-                      />
-                    </div>
+                    <span className="text-xs text-gray-500">Fecha</span>
+                    <Toggle
+                      checked={!!configHoliday.storeClosures[s.id]}
+                      onChange={(c) =>
+                        setConfigHoliday({
+                          ...configHoliday,
+                          storeClosures: { ...configHoliday.storeClosures, [s.id]: c },
+                        })
+                      }
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -198,25 +258,45 @@ export function HolidaysScreen({ holidays, setHolidays, stores, selectedYear }: 
         )}
       </Modal>
 
-      {/* Add modal */}
       <Modal
-        open={showModal}
-        onClose={() => setShowModal(false)}
-        title="Adicionar Feriado"
+        open={showFormModal}
+        onClose={() => {
+          setShowFormModal(false);
+          setEditingId(null);
+        }}
+        title={editingId ? 'Editar Feriado' : 'Adicionar Feriado'}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setShowModal(false)}>Cancelar</Button>
-            <Button onClick={addHoliday}>Adicionar</Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setShowFormModal(false);
+                setEditingId(null);
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button onClick={() => void saveHoliday()}>{editingId ? 'Salvar' : 'Adicionar'}</Button>
           </>
         }
       >
         <div className="space-y-4">
-          <Input label="Nome do feriado" value={newHoliday.name} onChange={(v) => setNewHoliday({ ...newHoliday, name: v })} placeholder="Ex: Dia do Farmacêutico" />
-          <Input label="Data" type="date" value={newHoliday.date} onChange={(v) => setNewHoliday({ ...newHoliday, date: v })} />
+          <Input
+            label="Nome do feriado"
+            value={form.name}
+            onChange={(v) => setForm({ ...form, name: v })}
+            placeholder="Ex: Dia do Farmacêutico"
+          />
+          <Input
+            label="Data"
+            type="date"
+            value={form.date}
+            onChange={(v) => setForm({ ...form, date: v })}
+          />
           <Select
             label="Abrangência"
-            value={newHoliday.scope}
-            onChange={(v) => setNewHoliday({ ...newHoliday, scope: v as Holiday['scope'] })}
+            value={form.scope}
+            onChange={(v) => setForm({ ...form, scope: v as Holiday['scope'] })}
             options={[
               { value: 'nacional', label: 'Nacional' },
               { value: 'estadual', label: 'Estadual' },

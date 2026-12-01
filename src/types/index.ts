@@ -1,6 +1,8 @@
 export type Screen = 'calendario' | 'funcionarios' | 'lojas' | 'feriados' | 'regras';
 
-export type DayType = 'trabalho' | 'folga' | 'atestado' | 'falta' | 'vazio';
+export type DayType = 'trabalho' | 'folga' | 'atestado' | 'falta' | 'ferias' | 'compensatoria' | 'vazio';
+
+export type WorkRegime = '6x1' | '5x2';
 
 export type Shift = 'manha' | 'tarde' | 'noite';
 
@@ -28,6 +30,18 @@ export interface Employee {
   canCoverOtherStores: boolean;
   status: 'ativo' | 'inativo';
   phone: string;
+  /** Horário padrão de entrada (HH:MM), usado ao marcar trabalho */
+  horarioPadrao?: string | null;
+  /** Regime de jornada: 6x1 (padrão hoje) ou 5x2 */
+  regime: WorkRegime;
+}
+
+export interface VacationPeriod {
+  id: string;
+  employeeId: string;
+  start: string; // YYYY-MM-DD
+  end: string;   // YYYY-MM-DD
+  note: string;
 }
 
 export interface Holiday {
@@ -35,6 +49,8 @@ export interface Holiday {
   date: string;
   name: string;
   scope: 'nacional' | 'estadual' | 'municipal';
+  /** false = feriado oficial (não editável); true/omitido = personalizado */
+  personalizado?: boolean;
   storeClosures: Record<string, boolean>;
 }
 
@@ -50,6 +66,7 @@ export type ConditionAttribute =
   | 'turno_principal'
   | 'folga_fixa'
   | 'carga_horaria'
+  | 'regime_jornada'
   | 'identidade'
   | 'loja'
   | 'pode_cobrir_outras_lojas'

@@ -1,4 +1,4 @@
-import type { Employee, Holiday, Rule, Store } from '@/types';
+import type { Employee, Holiday, Rule, Store, VacationPeriod } from '@/types';
 
 // Converte o formato que vem do backend (português) pro formato do front (inglês)
 export function mapStoreFromApi(row: any): Store {
@@ -37,6 +37,18 @@ export function mapEmployeeFromApi(row: any): Employee {
     canCoverOtherStores: row.pode_cobrir_outras_lojas ?? false,
     status: (row.status as Employee['status']) ?? 'ativo',
     phone: row.telefone ?? '',
+    horarioPadrao: row.horario_padrao ?? null,
+    regime: row.regime_jornada === '5x2' ? '5x2' : '6x1',
+  };
+}
+
+export function mapVacationFromApi(row: any): VacationPeriod {
+  return {
+    id: String(row.id),
+    employeeId: String(row.funcionario_id),
+    start: String(row.data_inicio).slice(0, 10),
+    end: String(row.data_fim).slice(0, 10),
+    note: row.observacao ?? '',
   };
 }
 
@@ -53,6 +65,8 @@ export function mapEmployeeToApi(emp: Omit<Employee, 'id'>) {
     pode_cobrir_outras_lojas: emp.canCoverOtherStores,
     status: emp.status,
     telefone: emp.phone,
+    horario_padrao: emp.horarioPadrao || null,
+    regime_jornada: emp.regime,
   };
 }
 
@@ -67,6 +81,7 @@ export function mapHolidayFromApi(row: any, storeIds: string[]): Holiday {
     date: row.data,
     name: row.nome,
     scope: (row.tipo as Holiday['scope']) ?? 'nacional',
+    personalizado: row.personalizado !== false,
     storeClosures,
   };
 }
@@ -100,8 +115,8 @@ export function mapRuleFromApi(row: any): Rule {
   };
 }
 
-export function mapRuleToApi(r: Omit<Rule, 'id'>) {
-  return {
+export function mapRuleToApi(r: Omit<Rule, 'id'>, opts?: { includePriority?: boolean }) {
+  const payload: Record<string, unknown> = {
     loja_id: r.storeId === 'todas' ? null : r.storeId,
     tipo: r.type,
     nome: r.name,
@@ -112,7 +127,10 @@ export function mapRuleToApi(r: Omit<Rule, 'id'>) {
       detail: r.action.detail,
       ...(r.action.quantity != null ? { quantity: r.action.quantity } : {}),
     },
-    prioridade: r.priority,
     ativo: r.active,
   };
+  if (opts?.includePriority) {
+    payload.prioridade = r.priority;
+  }
+  return payload;
 }

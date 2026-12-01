@@ -5,17 +5,25 @@ import { escalasService } from '@/services/api';
 import { dayTypeConfig, dayTypeOrder } from '@/components/calendar/dayTypeConfig';
 import { Button, Badge } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/components/ui/Toast';
+import { extrairMensagemErro } from '@/utils/apiError';
 import {
   Sparkles,
   AlertTriangle,
   CheckCircle2,
   CalendarDays,
+  Trash2,
+  Download,
+  Loader2,
   X,
 } from 'lucide-react';
 import axios from 'axios';
 
-type ScheduleCell = { tipo: DayType; escalaId: string | null };
-type ScheduleMap = Record<string, Record<number, ScheduleCell>>;
+type ScheduleCell = { tipo: DayType; escalaId: string | null; horario: string | null };
+export type ScheduleMap = Record<string, Record<number, ScheduleCell>>;
+
+const HORARIO_CHIPS = ['07:00', '09:00', '12:00', '13:40'];
+const HORARIO_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 type GenerateModalState = 'idle' | 'loading' | 'conflito' | 'semCandidato' | 'erro';
 
@@ -44,6 +52,7 @@ interface CalendarScreenProps {
   selectedYear: number;
   schedule: ScheduleMap;
   setSchedule: Dispatch<SetStateAction<ScheduleMap>>;
+  invalidateScheduleFetches: () => void;
   onNavigateToRegras: () => void;
 }
 
@@ -70,7 +79,11 @@ function mapEscalasToSchedule(rows: any[]): ScheduleMap {
     const dia = Number(String(row.data).slice(8, 10));
     const funcId = String(row.funcionario_id);
     if (!novo[funcId]) novo[funcId] = {};
-    novo[funcId][dia] = { tipo: row.tipo, escalaId: String(row.id) };
+    novo[funcId][dia] = {
+      tipo: row.tipo,
+      escalaId: String(row.id),
+      horario: row.horario ?? null,
+    };
   }
   return novo;
 }
@@ -84,9 +97,13 @@ export function CalendarScreen({
   selectedYear,
   schedule,
   setSchedule,
+  invalidateScheduleFetches,
   onNavigateToRegras,
 }: CalendarScreenProps) {
+  const { showToast } = useToast();
   const [cellMenu, setCellMenu] = useState<{ empId: string; day: number; x: number; y: number } | null>(null);
+  const [horarioStep, setHorarioStep] = useState(false);
+  const [horarioDraft, setHorarioDraft] = useState('');
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [generateState, setGenerateState] = useState<GenerateModalState>('idle');
   const [generateModo, setGenerateModo] = useState<'preencher_tudo' | 'completar_vazios'>('preencher_tudo');
@@ -96,6 +113,15 @@ export function CalendarScreen({
   const [generationAlerts, setGenerationAlerts] = useState<GenerationAlert[]>([]);
   const [showAlertsModal, setShowAlertsModal] = useState(false);
   const [showAlertsBanner, setShowAlertsBanner] = useState(true);
+  const [showClearModal, setShowClearModal] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+
+  useEffect(() => {
+    setDraftMode(false);
+    setGenerationAlerts([]);
+    setShowAlertsBanner(true);
+  }, [selectedStore, selectedMonth, selectedYear]);
 
   const storeName = stores.find((s) => s.id === selectedStore)?.name ?? 'Loja';
 
@@ -120,7 +146,11 @@ export function CalendarScreen({
     return schedule[empId]?.[day]?.tipo ?? 'vazio';
   };
 
-  const setCell = async (empId: string, day: number, type: DayType) => {
+  const getCellHorario = (empId: string, day: number): string | null => {
+    return schedule[empId]?.[day]?.horario ?? null;
+  };
+
+  const setCell = async (empId: string, day: number, type: DayType, horario?: string | null) => {
     const dataFormatada = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const atual = schedule[empId]?.[day];
 
@@ -139,35 +169,110 @@ export function CalendarScreen({
           return next;
         });
       } else {
+        const horarioFinal = type === 'trabalho' ? (horario || null) : null;
         const res = await escalasService.marcar({
           funcionario_id: empId,
           loja_id: selectedStore,
           data: dataFormatada,
           turno: null,
           tipo: type,
+          horario: horarioFinal,
         });
         setSchedule((prev) => {
           const next = { ...prev };
           if (!next[empId]) next[empId] = {};
-          next[empId] = { ...next[empId], [day]: { tipo: type, escalaId: String(res.data.id) } };
+          next[empId] = {
+            ...next[empId],
+            [day]: {
+              tipo: type,
+              escalaId: String(res.data.id),
+              horario: res.data.horario ?? horarioFinal,
+            },
+          };
           return next;
         });
       }
     } catch (err) {
       console.error('Erro ao salvar célula da escala:', err);
-      alert('Não foi possível salvar essa marcação.');
+      showToast(extrairMensagemErro(err, 'Não foi possível salvar essa marcação.'), 'error');
     }
+  };
+
+  const closeCellMenu = () => {
+    setCellMenu(null);
+    setHorarioStep(false);
+    setHorarioDraft('');
   };
 
   const handleCellClick = (empId: string, day: number, e: React.MouseEvent) => {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setHorarioStep(false);
+    setHorarioDraft('');
     setCellMenu({ empId, day, x: rect.left, y: rect.bottom });
   };
 
   const handleMenuSelect = (type: DayType) => {
-    if (cellMenu) {
-      void setCell(cellMenu.empId, cellMenu.day, type);
-      setCellMenu(null);
+    if (!cellMenu) return;
+    if (type === 'trabalho') {
+      const emp = employees.find((e) => e.id === cellMenu.empId);
+      const atual = schedule[cellMenu.empId]?.[cellMenu.day];
+      setHorarioDraft(atual?.horario ?? emp?.horarioPadrao ?? '');
+      setHorarioStep(true);
+      return;
+    }
+    void setCell(cellMenu.empId, cellMenu.day, type, null);
+    closeCellMenu();
+  };
+
+  const saveTrabalhoComHorario = () => {
+    if (!cellMenu) return;
+    const trimmed = horarioDraft.trim();
+    if (trimmed && !HORARIO_RE.test(trimmed)) {
+      showToast('Horário inválido, use formato HH:MM', 'error');
+      return;
+    }
+    void setCell(cellMenu.empId, cellMenu.day, 'trabalho', trimmed || null);
+    closeCellMenu();
+  };
+
+  const exportPdf = async () => {
+    if (!selectedStore || exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const res = await escalasService.pdf(selectedStore, selectedMonth + 1, selectedYear);
+      const blob = res.data as Blob;
+      const disposition = String(res.headers?.['content-disposition'] ?? '');
+      const match = disposition.match(/filename="?([^"]+)"?/i);
+      const filename =
+        match?.[1] ??
+        `escala_${selectedMonth + 1}_${selectedYear}.pdf`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('PDF baixado', 'success');
+    } catch (err) {
+      console.error('Erro ao exportar PDF:', err);
+      let msg = 'Não foi possível exportar o PDF.';
+      if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
+        try {
+          const text = await err.response.data.text();
+          const json = JSON.parse(text) as { error?: string };
+          if (json.error) msg = json.error;
+        } catch {
+          msg = extrairMensagemErro(err, msg);
+        }
+        if (err.response.status === 404) {
+          msg = msg.includes('Nenhuma escala') ? msg : 'Não há escala cadastrada para este período';
+        }
+      } else {
+        msg = extrairMensagemErro(err, msg);
+      }
+      showToast(msg, 'error');
+    } finally {
+      setExportingPdf(false);
     }
   };
 
@@ -187,7 +292,7 @@ export function CalendarScreen({
 
   const runGenerate = async () => {
     if (!selectedStore) {
-      alert('Selecione uma loja antes de gerar a escala.');
+      showToast('Selecione uma loja antes de gerar a escala.', 'error');
       return;
     }
     setGenerateState('loading');
@@ -198,8 +303,9 @@ export function CalendarScreen({
         ano: selectedYear,
         modo: generateModo,
       });
-      const escalas = res.data.escalas ?? [];
-      setSchedule(mapEscalasToSchedule(escalas));
+      const listRes = await escalasService.listar(selectedStore, selectedMonth + 1, selectedYear);
+      invalidateScheduleFetches();
+      setSchedule(mapEscalasToSchedule(listRes.data ?? []));
       setGenerationAlerts(res.data.alertas ?? []);
       setShowAlertsBanner(true);
       setDraftMode(true);
@@ -237,9 +343,10 @@ export function CalendarScreen({
       });
       setDraftMode(false);
       setGenerationAlerts([]);
+      showToast('Escala confirmada', 'success');
     } catch (err) {
       console.error('Erro ao confirmar escala:', err);
-      alert('Não foi possível confirmar a escala.');
+      showToast(extrairMensagemErro(err, 'Não foi possível confirmar a escala.'), 'error');
     }
   };
 
@@ -251,12 +358,32 @@ export function CalendarScreen({
         ano: selectedYear,
       });
       const res = await escalasService.listar(selectedStore, selectedMonth + 1, selectedYear);
+      invalidateScheduleFetches();
       setSchedule(mapEscalasToSchedule(res.data ?? []));
       setDraftMode(false);
       setGenerationAlerts([]);
+      showToast('Rascunho descartado', 'neutral');
     } catch (err) {
       console.error('Erro ao descartar rascunho:', err);
-      alert('Não foi possível descartar o rascunho.');
+      showToast(extrairMensagemErro(err, 'Não foi possível descartar o rascunho.'), 'error');
+    }
+  };
+
+  const clearMonth = async () => {
+    if (!selectedStore) return;
+    setClearing(true);
+    try {
+      await escalasService.limparMes(selectedStore, selectedMonth + 1, selectedYear);
+      const res = await escalasService.listar(selectedStore, selectedMonth + 1, selectedYear);
+      invalidateScheduleFetches();
+      setSchedule(mapEscalasToSchedule(res.data ?? []));
+      setShowClearModal(false);
+      showToast('Escalas do mês apagadas', 'neutral');
+    } catch (err) {
+      console.error('Erro ao limpar calendário:', err);
+      showToast(extrairMensagemErro(err, 'Não foi possível limpar o calendário.'), 'error');
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -271,7 +398,7 @@ export function CalendarScreen({
     if (!cellMenu) return;
     const handler = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setCellMenu(null);
+        closeCellMenu();
       }
     };
     setTimeout(() => window.addEventListener('mousedown', handler), 0);
@@ -347,6 +474,15 @@ export function CalendarScreen({
           )}
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={exportingPdf || !selectedStore}
+            onClick={() => void exportPdf()}
+          >
+            {exportingPdf ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+            {exportingPdf ? 'Gerando PDF...' : 'Exportar PDF'}
+          </Button>
           {draftMode ? (
             <>
               <Button variant="secondary" size="sm" onClick={() => void cancelDraft()}>
@@ -357,9 +493,14 @@ export function CalendarScreen({
               </Button>
             </>
           ) : (
-            <Button size="sm" onClick={openGenerateModal}>
-              <Sparkles size={14} /> Gerar Escala
-            </Button>
+            <>
+              <Button size="sm" variant="secondary" onClick={() => setShowClearModal(true)}>
+                <Trash2 size={14} /> Limpar calendário
+              </Button>
+              <Button size="sm" onClick={openGenerateModal}>
+                <Sparkles size={14} /> Gerar Escala
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -419,7 +560,7 @@ export function CalendarScreen({
                 return (
                   <th
                     key={d}
-                    className={`bg-gray-900 border-b border-r border-gray-800 px-1 py-2 min-w-[36px] ${
+                    className={`bg-gray-900 border-b border-r border-gray-800 px-1 py-2 min-w-[44px] ${
                       isHoliday ? 'bg-purple-500/10' : ''
                     }`}
                   >
@@ -471,9 +612,11 @@ export function CalendarScreen({
                   </td>
                   {days.map((d) => {
                     const type = getCell(emp.id, d);
+                    const horario = getCellHorario(emp.id, d);
                     const cfg = dayTypeConfig[type];
                     const Icon = cfg.icon;
                     const isHoliday = holidayDates.has(d);
+                    const showHorario = type === 'trabalho' && !!horario;
                     return (
                       <td
                         key={d}
@@ -481,13 +624,20 @@ export function CalendarScreen({
                       >
                         <button
                           onClick={(e) => handleCellClick(emp.id, d, e)}
+                          title={showHorario ? horario! : cfg.label || undefined}
                           className={`w-full h-7 rounded flex items-center justify-center transition-all hover:ring-1 hover:ring-blue-500/40 ${
                             type === 'vazio'
                               ? 'bg-gray-900/40 hover:bg-gray-800'
                               : `${cfg.bg} border ${cfg.border}`
                           }`}
                         >
-                          {type !== 'vazio' && <Icon size={12} className={cfg.text} />}
+                          {showHorario ? (
+                            <span className={`text-[9px] tabular-nums leading-none font-medium ${cfg.text}`}>
+                              {horario}
+                            </span>
+                          ) : (
+                            type !== 'vazio' && <Icon size={12} className={cfg.text} />
+                          )}
                         </button>
                       </td>
                     );
@@ -502,40 +652,94 @@ export function CalendarScreen({
       {cellMenu && (
         <div
           ref={menuRef}
-          className="fixed z-50 bg-gray-900 border border-gray-700 rounded-lg shadow-xl py-1 min-w-[140px]"
+          className="fixed z-50 bg-gray-900 border border-gray-700 rounded-lg shadow-xl py-1 min-w-[180px]"
           style={{
-            left: Math.min(cellMenu.x, window.innerWidth - 160),
-            top: Math.min(cellMenu.y, window.innerHeight - 200),
+            left: Math.min(cellMenu.x, window.innerWidth - 200),
+            top: Math.min(cellMenu.y, window.innerHeight - (horarioStep ? 280 : 240)),
           }}
         >
-          <p className="px-3 py-1 text-[10px] text-gray-500 uppercase tracking-wide border-b border-gray-800">
-            Tipo do dia
-          </p>
-          {dayTypeOrder.map((t) => {
-            const cfg = dayTypeConfig[t];
-            const Icon = cfg.icon;
-            return (
-              <button
-                key={t}
-                onClick={() => handleMenuSelect(t)}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-gray-300 hover:bg-gray-800 transition-colors"
-              >
-                <div className={`w-5 h-5 rounded flex items-center justify-center ${cfg.bg} border ${cfg.border}`}>
-                  <Icon size={11} className={cfg.text} />
-                </div>
-                {cfg.label}
-              </button>
-            );
-          })}
-          <div className="border-t border-gray-800 mt-1 pt-1">
-            <button
-              onClick={() => handleMenuSelect('vazio')}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-gray-500 hover:bg-gray-800 transition-colors"
-            >
-              <div className="w-5 h-5 rounded border border-gray-700" />
-              Limpar
-            </button>
-          </div>
+          {!horarioStep ? (
+            <>
+              <p className="px-3 py-1 text-[10px] text-gray-500 uppercase tracking-wide border-b border-gray-800">
+                Tipo do dia
+              </p>
+              {dayTypeOrder.map((t) => {
+                const cfg = dayTypeConfig[t];
+                const Icon = cfg.icon;
+                return (
+                  <button
+                    key={t}
+                    onClick={() => handleMenuSelect(t)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-gray-300 hover:bg-gray-800 transition-colors"
+                  >
+                    <div className={`w-5 h-5 rounded flex items-center justify-center ${cfg.bg} border ${cfg.border}`}>
+                      <Icon size={11} className={cfg.text} />
+                    </div>
+                    {cfg.label}
+                  </button>
+                );
+              })}
+              <div className="border-t border-gray-800 mt-1 pt-1">
+                <button
+                  onClick={() => handleMenuSelect('vazio')}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-gray-500 hover:bg-gray-800 transition-colors"
+                >
+                  <div className="w-5 h-5 rounded border border-gray-700" />
+                  Limpar
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="px-3 py-2 space-y-2">
+              <p className="text-[10px] text-gray-500 uppercase tracking-wide">Horário de trabalho</p>
+              <input
+                type="text"
+                value={horarioDraft}
+                onChange={(e) => setHorarioDraft(e.target.value)}
+                placeholder="07:00"
+                className="w-full bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveTrabalhoComHorario();
+                }}
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {HORARIO_CHIPS.map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    onClick={() => setHorarioDraft(h)}
+                    className={`text-[11px] px-2 py-1 rounded-md border transition-colors ${
+                      horarioDraft === h
+                        ? 'bg-blue-500/20 border-blue-500/40 text-blue-300'
+                        : 'bg-gray-800 border-gray-700 text-gray-400 hover:border-gray-600'
+                    }`}
+                  >
+                    {h}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHorarioStep(false);
+                    setHorarioDraft('');
+                  }}
+                  className="flex-1 text-xs text-gray-400 hover:text-white py-1.5 rounded-lg hover:bg-gray-800"
+                >
+                  Voltar
+                </button>
+                <button
+                  type="button"
+                  onClick={saveTrabalhoComHorario}
+                  className="flex-1 text-xs bg-blue-600 hover:bg-blue-500 text-white py-1.5 rounded-lg"
+                >
+                  Salvar
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -676,6 +880,37 @@ export function CalendarScreen({
             );
           })}
         </ul>
+      </Modal>
+
+      <Modal
+        open={showClearModal}
+        onClose={() => !clearing && setShowClearModal(false)}
+        title="Limpar calendário"
+        maxWidth="max-w-md"
+        footer={
+          <>
+            <Button variant="secondary" disabled={clearing} onClick={() => setShowClearModal(false)}>
+              Cancelar
+            </Button>
+            <Button variant="danger" disabled={clearing} onClick={() => void clearMonth()}>
+              {clearing ? 'Limpando...' : 'Limpar mês inteiro'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <div className="flex items-start gap-3 bg-red-500/10 border border-red-500/30 rounded-lg p-3">
+            <AlertTriangle size={18} className="text-red-400 shrink-0 mt-0.5" />
+            <p className="text-sm text-red-200">
+              Isso apagará <strong>todas</strong> as escalas de{' '}
+              <strong>
+                {monthNames[selectedMonth]} {selectedYear}
+              </strong>{' '}
+              pra <strong>{storeName}</strong>, incluindo marcações manuais e escalas confirmadas. Essa
+              ação não pode ser desfeita.
+            </p>
+          </div>
+        </div>
       </Modal>
     </div>
   );

@@ -2,7 +2,9 @@ import { type Dispatch, type SetStateAction, useState } from 'react';
 import type { Store } from '@/types';
 import { Modal } from '@/components/ui/Modal';
 import { Button, Badge, Input, Toggle } from '@/components/ui/Form';
-import { Store as StoreIcon, Plus, Pencil, Clock } from 'lucide-react';
+import { useToast } from '@/components/ui/Toast';
+import { extrairMensagemErro } from '@/utils/apiError';
+import { Store as StoreIcon, Pencil, Clock } from 'lucide-react';
 import { lojasService } from '@/services/api';
 import { mapStoreFromApi, mapStoreToApi } from '@/services/mappers';
 
@@ -20,15 +22,10 @@ const emptyStore: Omit<Store, 'id'> = {
 };
 
 export function StoresScreen({ stores, setStores }: StoresScreenProps) {
+  const { showToast } = useToast();
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Omit<Store, 'id'>>(emptyStore);
-
-  const openNew = () => {
-    setForm(emptyStore);
-    setEditingId(null);
-    setShowModal(true);
-  };
 
   const openEdit = (s: Store) => {
     const { id, ...rest } = s;
@@ -50,9 +47,10 @@ export function StoresScreen({ stores, setStores }: StoresScreenProps) {
         setStores((prev) => [...prev, created]);
       }
       setShowModal(false);
+      showToast(editingId ? 'Loja atualizada' : 'Loja criada', 'success');
     } catch (err) {
       console.error('Erro ao salvar loja:', err);
-      alert('Não foi possível salvar a loja. Veja o console para detalhes.');
+      showToast(extrairMensagemErro(err, 'Não foi possível salvar a loja.'), 'error');
     }
   };
 
@@ -65,6 +63,7 @@ export function StoresScreen({ stores, setStores }: StoresScreenProps) {
       setStores((prev) => prev.map((s) => (s.id === id ? updated : s)));
     } catch (err) {
       console.error('Erro ao atualizar loja:', err);
+      showToast(extrairMensagemErro(err, 'Não foi possível atualizar a loja.'), 'error');
     }
   };
 
@@ -74,9 +73,7 @@ export function StoresScreen({ stores, setStores }: StoresScreenProps) {
         <div className="flex items-center gap-3">
           <span className="text-sm text-gray-400">{stores.length} lojas cadastradas</span>
         </div>
-        <Button size="sm" onClick={openNew}>
-          <Plus size={14} /> Nova Loja
-        </Button>
+        <span className="text-xs text-gray-500">Lojas vêm do cadastro central. Aqui você ajusta horário e ativação.</span>
       </div>
 
       <div className="flex-1 overflow-auto px-6 py-4">
@@ -133,8 +130,10 @@ export function StoresScreen({ stores, setStores }: StoresScreenProps) {
         }
       >
         <div className="space-y-4">
-          <Input label="Nome da loja" value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="Ex: FarmáCentral - Centro" />
-          <Input label="Código" value={form.code} onChange={(v) => setForm({ ...form, code: v })} placeholder="Ex: FC-001" />
+          <div>
+            <p className="text-sm font-semibold text-white">{form.name}</p>
+            <p className="text-xs text-gray-500 font-mono">Código {form.code}</p>
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <Input label="Horário de abertura" type="time" value={form.openTime} onChange={(v) => setForm({ ...form, openTime: v })} />
             <Input label="Horário de fechamento" type="time" value={form.closeTime} onChange={(v) => setForm({ ...form, closeTime: v })} />

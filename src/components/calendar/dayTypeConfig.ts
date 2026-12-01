@@ -1,5 +1,5 @@
 import type { DayType } from '@/types';
-import { Briefcase, Moon, FileText, X } from 'lucide-react';
+import { Briefcase, Moon, FileText, X, Sun, RotateCcw } from 'lucide-react';
 
 export const dayTypeConfig: Record<
   DayType,
@@ -37,6 +37,22 @@ export const dayTypeConfig: Record<
     border: 'border-red-500/40',
     dot: 'bg-red-500',
   },
+  ferias: {
+    label: 'Férias',
+    icon: Sun,
+    bg: 'bg-emerald-500/15',
+    text: 'text-emerald-400',
+    border: 'border-emerald-500/40',
+    dot: 'bg-emerald-500',
+  },
+  compensatoria: {
+    label: 'Compensatória',
+    icon: RotateCcw,
+    bg: 'bg-purple-500/15',
+    text: 'text-purple-400',
+    border: 'border-purple-500/40',
+    dot: 'bg-purple-500',
+  },
   vazio: {
     label: '',
     icon: Briefcase,
@@ -47,4 +63,4 @@ export const dayTypeConfig: Record<
   },
 };
 
-export const dayTypeOrder: DayType[] = ['trabalho', 'folga', 'atestado', 'falta'];
+export const dayTypeOrder: DayType[] = ['trabalho', 'folga', 'atestado', 'falta', 'ferias', 'compensatoria'];
