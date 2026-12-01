@@ -116,3 +116,36 @@ export interface Rule {
   conditions: RuleCondition[];
   action: RuleAction;
 }
+
+// ---- Assistente de IA ----
+
+export type AssistantMode = 'duvidas' | 'regras' | 'escala';
+
+export interface AssistantConversation {
+  id: number;
+  loja_id: number | null;
+  modo: AssistantMode;
+  titulo: string | null;
+  criado_em: string;
+  atualizado_em: string;
+}
+
+export interface AssistantMessage {
+  id: number | string;
+  papel: 'user' | 'assistant';
+  texto: string;
+  criado_em: string;
+}
+
+export type AssistantProposalType = 'regra' | 'parametros' | 'gerar_escala' | 'alterar_celulas';
+
+export interface AssistantProposal {
+  id: number;
+  conversa_id: number;
+  tipo: AssistantProposalType;
+  resumo: string;
+  payload: any;
+  status: 'pendente' | 'confirmada' | 'descartada' | 'erro';
+  resultado: any;
+  criado_em: string;
+}

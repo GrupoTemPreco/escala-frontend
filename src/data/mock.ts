@@ -270,6 +270,7 @@ export const actionTypeOptions: { value: string; label: string }[] = [
 
 export const actionTargetOptions: Record<string, { value: string; label: string }[]> = {
   bloquear_combinacao: [
+    { value: 'nao_trabalhar', label: 'Não trabalha nesse dia' },
     { value: 'outro_funcionario_mesmo_atributo', label: 'Outro funcionário com mesmo atributo' },
     { value: 'mesmo_turno', label: 'Mesmo turno' },
     { value: 'mesmo_dia', label: 'Mesmo dia' },

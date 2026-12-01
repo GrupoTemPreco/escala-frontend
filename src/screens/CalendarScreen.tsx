@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 
-type ScheduleCell = { tipo: DayType; escalaId: string | null; horario: string | null };
+type ScheduleCell = { tipo: DayType; escalaId: string | null; horario: string | null; rascunho?: boolean };
 export type ScheduleMap = Record<string, Record<number, ScheduleCell>>;
 
 const HORARIO_CHIPS = ['07:00', '09:00', '12:00', '13:40'];
@@ -83,6 +83,7 @@ function mapEscalasToSchedule(rows: any[]): ScheduleMap {
       tipo: row.tipo,
       escalaId: String(row.id),
       horario: row.horario ?? null,
+      rascunho: row.origem === 'gerada' && row.confirmada === false,
     };
   }
   return novo;
@@ -124,6 +125,14 @@ export function CalendarScreen({
   }, [selectedStore, selectedMonth, selectedYear]);
 
   const storeName = stores.find((s) => s.id === selectedStore)?.name ?? 'Loja';
+
+  // Rascunho vem dos dados (gerado e ainda não confirmado), não só da geração feita nesta tela.
+  // Assim o botão de confirmar aparece também depois de recarregar a página ou gerar pelo assistente.
+  const temRascunhoNosDados = useMemo(
+    () => Object.values(schedule).some((dias) => Object.values(dias).some((c) => c.rascunho)),
+    [schedule]
+  );
+  const emRascunho = draftMode || temRascunhoNosDados;
 
   const storeEmployees = useMemo(
     () => employees.filter((e) => e.storeId === selectedStore),
@@ -341,6 +350,9 @@ export function CalendarScreen({
         mes: selectedMonth + 1,
         ano: selectedYear,
       });
+      const res = await escalasService.listar(selectedStore, selectedMonth + 1, selectedYear);
+      invalidateScheduleFetches();
+      setSchedule(mapEscalasToSchedule(res.data ?? []));
       setDraftMode(false);
       setGenerationAlerts([]);
       showToast('Escala confirmada', 'success');
@@ -455,7 +467,7 @@ export function CalendarScreen({
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between px-6 py-3 border-b border-gray-800 bg-gray-900/50">
         <div className="flex items-center gap-3">
-          {draftMode ? (
+          {emRascunho ? (
             <>
               <Badge color="amber">
                 <Sparkles size={12} /> Rascunho
@@ -483,7 +495,7 @@ export function CalendarScreen({
             {exportingPdf ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
             {exportingPdf ? 'Gerando PDF...' : 'Exportar PDF'}
           </Button>
-          {draftMode ? (
+          {emRascunho ? (
             <>
               <Button variant="secondary" size="sm" onClick={() => void cancelDraft()}>
                 <X size={14} /> Descartar
@@ -505,7 +517,7 @@ export function CalendarScreen({
         </div>
       </div>
 
-      {draftMode && generationAlerts.length > 0 && showAlertsBanner && (
+      {emRascunho && generationAlerts.length > 0 && showAlertsBanner && (
         <div className="mx-6 mt-4 flex items-center gap-3 bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-3">
           <AlertTriangle size={18} className="text-amber-400 shrink-0" />
           <div className="flex-1">

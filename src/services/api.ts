@@ -71,6 +71,19 @@ export const feriasService = {
   remover: (id: string) => api.delete(`/ferias/${id}`),
 };
 
+// ---- Assistente de IA ----
+// Respostas da IA podem levar de 10 a 40 segundos (ela consulta os dados antes de responder).
+export const assistenteService = {
+  criarConversa: (dados: { loja_id?: string | null; modo: string }) => api.post('/assistente/conversas', dados),
+  listarConversas: () => api.get('/assistente/conversas'),
+  buscarConversa: (id: number) => api.get(`/assistente/conversas/${id}`),
+  enviar: (id: number, dados: { texto: string; contexto: unknown }) =>
+    api.post(`/assistente/conversas/${id}/mensagens`, dados, { timeout: 90000 }),
+  confirmar: (propostaId: number) => api.post(`/assistente/propostas/${propostaId}/confirmar`, {}, { timeout: 90000 }),
+  descartar: (propostaId: number) => api.post(`/assistente/propostas/${propostaId}/descartar`),
+  uso: () => api.get('/assistente/uso'),
+};
+
 // ---- Perfis de Venda ----
 export const perfisVendaService = {
   listar: () => api.get('/perfis-venda'),

@@ -2,6 +2,7 @@ import { CalendarDays, ChevronDown } from 'lucide-react';
 import { type Dispatch, type SetStateAction } from 'react';
 import { monthNames } from '@/data/mock';
 import type { Store } from '@/types';
+import { StoreSelect } from './StoreSelect';
 
 interface TopbarProps {
   stores: Store[];
@@ -43,20 +44,7 @@ export function Topbar({
         {rightContent}
 
         <div className="flex items-center gap-2 pl-3 border-l border-gray-800">
-          <div className="relative">
-            <select
-              value={selectedStore}
-              onChange={(e) => onSelectStore(e.target.value)}
-              className="appearance-none bg-gray-800 border border-gray-700 text-white text-xs rounded-lg pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-colors max-w-[180px]"
-            >
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
-          </div>
+          <StoreSelect stores={stores} selectedStore={selectedStore} onSelectStore={onSelectStore} />
 
           <div className="relative">
             <select

@@ -8,6 +8,7 @@ import { Button, Badge, Input, Select, Checkbox } from '@/components/ui/Form';
 import { useToast } from '@/components/ui/Toast';
 import { extrairMensagemErro } from '@/utils/apiError';
 import { VacationSection } from '@/components/employees/VacationSection';
+import { ordenarLojas, rotuloLoja } from '@/utils/loja';
 import { UserPlus, Pencil, UserX, UserCheck, Search, Tags } from 'lucide-react';
 
 type SalesProfileItem = { id: string; name: string; weight: number };
@@ -61,7 +62,7 @@ export function EmployeesScreen({
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileForm, setProfileForm] = useState({ name: '' });
 
-  const storeOptions = stores.map((s) => ({ value: s.id, label: s.name }));
+  const storeOptions = ordenarLojas(stores.filter((s) => s.active)).map((s) => ({ value: s.id, label: rotuloLoja(s) }));
 
   const filtered = employees.filter(
     (e) =>
@@ -123,7 +124,7 @@ export function EmployeesScreen({
     }
   };
 
-  const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? '—';
+  const storeName = (id: string) => rotuloLoja(stores.find((s) => s.id === id)) || '—';
 
   const saveProfile = async () => {
     try {
