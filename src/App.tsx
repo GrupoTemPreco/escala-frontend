@@ -12,6 +12,7 @@ import { RulesScreen } from '@/screens/RulesScreen';
 import { AssistantPanel } from '@/components/assistente/AssistantPanel';
 import { Bot } from 'lucide-react';
 import { ordenarLojas, rotuloLoja } from '@/utils/loja';
+import { dentroDoHub } from '@/services/hub';
 
 const screenMeta: Record<Screen, { title: string; subtitle: string }> = {
   calendario: { title: 'Calendário de Escala', subtitle: 'Monte e confirme a escala do mês' },
@@ -20,6 +21,14 @@ const screenMeta: Record<Screen, { title: string; subtitle: string }> = {
   feriados: { title: 'Feriados', subtitle: 'Configuração por loja' },
   regras: { title: 'Regras de Escala', subtitle: 'Regras fixas e variáveis' },
 };
+
+const ABAS: { id: Screen; label: string }[] = [
+  { id: 'calendario', label: 'Calendário' },
+  { id: 'funcionarios', label: 'Funcionários' },
+  { id: 'lojas', label: 'Lojas' },
+  { id: 'feriados', label: 'Feriados' },
+  { id: 'regras', label: 'Regras' },
+];
 
 function App() {
   const [screen, setScreen] = useState<Screen>('calendario');
@@ -160,12 +169,15 @@ function App() {
 
   return (
     <div className="h-screen flex bg-gray-950 text-white overflow-hidden">
-      <Sidebar
-        current={screen}
-        onNavigate={setScreen}
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((c) => !c)}
-      />
+      {/* Dentro do Hub a sidebar da Escala some (o Hub já tem a dele) e as telas viram abas no topo */}
+      {!dentroDoHub && (
+        <Sidebar
+          current={screen}
+          onNavigate={setScreen}
+          collapsed={collapsed}
+          onToggleCollapse={() => setCollapsed((c) => !c)}
+        />
+      )}
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar
           stores={stores}
@@ -177,6 +189,10 @@ function App() {
           onSelectYear={setSelectedYear}
           title={meta.title}
           subtitle={meta.subtitle}
+          abas={dentroDoHub ? ABAS : undefined}
+          abaAtual={screen}
+          onAba={(id) => setScreen(id as Screen)}
+          ocultarAvatar={dentroDoHub}
           rightContent={
             <button
               onClick={() => setAssistenteAberto((a) => !a)}

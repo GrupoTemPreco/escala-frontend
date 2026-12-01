@@ -12,7 +12,8 @@ import { useToast } from '@/components/ui/Toast';
 import { extrairMensagemErro } from '@/utils/apiError';
 import { monthNames } from '@/data/mock';
 import { ProposalCard } from './ProposalCard';
-import { Bot, X, Send, Loader2, HelpCircle, ListChecks, CalendarDays, Plus, History, ChevronLeft } from 'lucide-react';
+import { useUsuario } from '@/components/auth/AuthGate';
+import { Bot, X, Send, Loader2, HelpCircle, ListChecks, CalendarDays, Plus, History, ChevronLeft, EyeOff } from 'lucide-react';
 
 export interface AssistantContext {
   lojaId: string;
@@ -102,6 +103,7 @@ function intercalar(mensagens: AssistantMessage[], propostas: AssistantProposal[
 
 export function AssistantPanel({ open, onClose, contexto, stores, employees, onDadosAlterados }: AssistantPanelProps) {
   const { showToast } = useToast();
+  const usuario = useUsuario();
   const [conversa, setConversa] = useState<AssistantConversation | null>(null);
   const [mensagens, setMensagens] = useState<AssistantMessage[]>([]);
   const [propostas, setPropostas] = useState<AssistantProposal[]>([]);
@@ -148,6 +150,18 @@ export function AssistantPanel({ open, onClose, contexto, stores, employees, onD
       setVerHistorico(false);
     } catch (err) {
       showToast(extrairMensagemErro(err, 'Não foi possível abrir a conversa.'), 'error');
+    }
+  };
+
+  const ocultar = async (c: AssistantConversation) => {
+    if (!window.confirm(`Ocultar a conversa "${c.titulo || 'sem título'}"? Ela some da lista, mas continua salva.`)) return;
+    try {
+      await assistenteService.ocultar(c.id);
+      setHistorico((prev) => prev.filter((h) => h.id !== c.id));
+      if (conversa?.id === c.id) novaConversa();
+      showToast('Conversa ocultada', 'neutral');
+    } catch (err) {
+      showToast(extrairMensagemErro(err, 'Não foi possível ocultar.'), 'error');
     }
   };
 
@@ -260,16 +274,27 @@ export function AssistantPanel({ open, onClose, contexto, stores, employees, onD
             <p className="text-xs text-gray-500 mb-2">Conversas recentes</p>
             {historico.length === 0 && <p className="text-sm text-gray-500">Nenhuma conversa ainda.</p>}
             {historico.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => void abrirConversa(c.id)}
-                className="w-full text-left bg-gray-800/60 hover:bg-gray-800 border border-gray-700 rounded-lg px-3 py-2"
-              >
-                <p className="text-sm text-gray-200 truncate">{c.titulo || 'Conversa sem título'}</p>
-                <p className="text-[11px] text-gray-500">
-                  {MODOS.find((m) => m.modo === c.modo)?.titulo} · {new Date(c.atualizado_em).toLocaleString('pt-BR')}
-                </p>
-              </button>
+              <div key={c.id} className="flex items-stretch gap-1">
+                <button
+                  onClick={() => void abrirConversa(c.id)}
+                  className="flex-1 min-w-0 text-left bg-gray-800/60 hover:bg-gray-800 border border-gray-700 rounded-lg px-3 py-2"
+                >
+                  <p className="text-sm text-gray-200 truncate">{c.titulo || 'Conversa sem título'}</p>
+                  <p className="text-[11px] text-gray-500 truncate">
+                    {usuario.isAdmin && c.user_nome ? `${c.user_nome} · ` : ''}
+                    {MODOS.find((m) => m.modo === c.modo)?.titulo} · {new Date(c.atualizado_em).toLocaleString('pt-BR')}
+                  </p>
+                </button>
+                {usuario.isAdmin && (
+                  <button
+                    onClick={() => void ocultar(c)}
+                    className="px-2 text-gray-500 hover:text-amber-400 hover:bg-gray-800 rounded-lg"
+                    title="Ocultar conversa (continua salva)"
+                  >
+                    <EyeOff size={14} />
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         ) : !conversa ? (
@@ -341,8 +366,13 @@ export function AssistantPanel({ open, onClose, contexto, stores, employees, onD
         <div ref={fimRef} />
       </div>
 
-      {/* Campo de mensagem */}
-      {conversa && !verHistorico && (
+      {/* Campo de mensagem (só o dono da conversa escreve; o admin pode ler a dos outros) */}
+      {conversa && !verHistorico && conversa.user_id && conversa.user_id !== usuario.id && (
+        <div className="shrink-0 border-t border-gray-800 p-3 text-xs text-gray-500">
+          Conversa de {conversa.user_nome ?? 'outra pessoa'} (só leitura).
+        </div>
+      )}
+      {conversa && !verHistorico && (!conversa.user_id || conversa.user_id === usuario.id) && (
         <div className="shrink-0 border-t border-gray-800 p-3">
           <div className="flex items-end gap-2">
             <textarea

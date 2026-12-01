@@ -124,6 +124,8 @@ export type AssistantMode = 'duvidas' | 'regras' | 'escala';
 export interface AssistantConversation {
   id: number;
   loja_id: number | null;
+  user_id?: string | null;
+  user_nome?: string | null;
   modo: AssistantMode;
   titulo: string | null;
   criado_em: string;

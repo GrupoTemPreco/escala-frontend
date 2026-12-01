@@ -15,6 +15,12 @@ interface TopbarProps {
   title: string;
   subtitle: string;
   rightContent?: React.ReactNode;
+  /** Dentro do Hub: as telas da Escala viram abas aqui (a sidebar da Escala some) */
+  abas?: { id: string; label: string }[];
+  abaAtual?: string;
+  onAba?: (id: string) => void;
+  /** Esconde o círculo "RH" (dentro do Hub, quem mostra o usuário é o Hub) */
+  ocultarAvatar?: boolean;
 }
 
 export function Topbar({
@@ -28,16 +34,38 @@ export function Topbar({
   title,
   subtitle,
   rightContent,
+  abas,
+  abaAtual,
+  onAba,
+  ocultarAvatar,
 }: TopbarProps) {
   const years = [2025, 2026, 2027];
 
   return (
     <header className="h-14 border-b border-gray-800 bg-gray-900 flex items-center justify-between px-6 shrink-0">
-      <div className="flex items-center gap-4">
-        <div>
-          <h1 className="text-sm font-semibold text-white leading-tight">{title}</h1>
-          <p className="text-[11px] text-gray-500 leading-tight">{subtitle}</p>
-        </div>
+      <div className="flex items-center gap-4 min-w-0">
+        {abas ? (
+          <nav className="flex items-center gap-1">
+            {abas.map((a) => (
+              <button
+                key={a.id}
+                onClick={() => onAba?.(a.id)}
+                className={`text-xs px-3 py-2 rounded-lg transition-colors ${
+                  abaAtual === a.id
+                    ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
+                    : 'text-gray-400 hover:text-white hover:bg-gray-800 border border-transparent'
+                }`}
+              >
+                {a.label}
+              </button>
+            ))}
+          </nav>
+        ) : (
+          <div>
+            <h1 className="text-sm font-semibold text-white leading-tight">{title}</h1>
+            <p className="text-[11px] text-gray-500 leading-tight">{subtitle}</p>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-3">
@@ -76,9 +104,11 @@ export function Topbar({
             <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
           </div>
 
-          <div className="w-8 h-8 rounded-full bg-gray-800 border border-gray-700 flex items-center justify-center text-xs font-medium text-gray-300">
-            RH
-          </div>
+          {!ocultarAvatar && (
+            <div className="w-8 h-8 rounded-full bg-gray-800 border border-gray-700 flex items-center justify-center text-xs font-medium text-gray-300">
+              RH
+            </div>
+          )}
         </div>
       </div>
     </header>

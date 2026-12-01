@@ -465,14 +465,14 @@ export function CalendarScreen({
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-6 py-3 border-b border-gray-800 bg-gray-900/50">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-3 px-6 py-3 border-b border-gray-800 bg-gray-900/50">
+        <div className="flex items-center gap-3 min-w-0">
           {emRascunho ? (
             <>
               <Badge color="amber">
                 <Sparkles size={12} /> Rascunho
               </Badge>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-500 truncate" title="Prévia da escala gerada — clique nas células para editar antes de confirmar">
                 Prévia da escala gerada — clique nas células para editar antes de confirmar
               </span>
             </>
@@ -485,7 +485,7 @@ export function CalendarScreen({
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
             size="sm"
             variant="secondary"

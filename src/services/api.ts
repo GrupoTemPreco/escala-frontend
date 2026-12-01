@@ -1,8 +1,36 @@
-import axios from 'axios';
+import axios, { type InternalAxiosRequestConfig } from 'axios';
+import { aguardarNovoToken, dentroDoHub, obterToken, pedirSessao } from './hub';
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
 });
+
+// Todo pedido leva o token do usuário do Hub
+api.interceptors.request.use((config) => {
+  const token = obterToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// Token expirou (401): pede um novo ao Hub e tenta de novo, uma vez
+api.interceptors.response.use(undefined, async (error) => {
+  const config = error?.config as (InternalAxiosRequestConfig & { _repetido?: boolean }) | undefined;
+  if (error?.response?.status === 401 && dentroDoHub && config && !config._repetido) {
+    config._repetido = true;
+    const anterior = obterToken();
+    pedirSessao();
+    const novo = await aguardarNovoToken(anterior);
+    if (novo) {
+      config.headers.Authorization = `Bearer ${novo}`;
+      return api.request(config);
+    }
+  }
+  return Promise.reject(error);
+});
+
+export const authService = {
+  eu: () => api.get('/eu'),
+};
 
 // ---- Lojas ----
 export const lojasService = {
@@ -82,6 +110,7 @@ export const assistenteService = {
   confirmar: (propostaId: number) => api.post(`/assistente/propostas/${propostaId}/confirmar`, {}, { timeout: 90000 }),
   descartar: (propostaId: number) => api.post(`/assistente/propostas/${propostaId}/descartar`),
   uso: () => api.get('/assistente/uso'),
+  ocultar: (id: number) => api.patch(`/assistente/conversas/${id}/ocultar`),
 };
 
 // ---- Perfis de Venda ----
