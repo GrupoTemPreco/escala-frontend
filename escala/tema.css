@@ -1,0 +1,40 @@
+/* ===== Ajustes da Escala no Hub (carregado depois do style.css dela) ===== */
+.login-teste { position: fixed; inset: 0; background: rgba(10, 12, 16, .72); display: grid; place-items: center; z-index: 1000; }
+.login-teste form { background: #fff; color: #111; padding: 28px; border-radius: 12px; width: min(360px, 92vw); display: grid; gap: 10px; font-family: Figtree, system-ui, sans-serif; }
+.login-teste h2 { margin: 0; }
+.login-teste label { display: grid; gap: 4px; font-size: 13px; }
+.login-teste .erro { color: #b42318; min-height: 1em; margin: 0; font-size: 13px; }
+
+/* ---------- tema do Hub: claro/escuro vem do Hub (data-tema no <html>) ---------- */
+:root[data-tema="escuro"] { color-scheme: dark; }
+:root[data-tema="claro"] { color-scheme: light; }
+:root {
+  /* paleta do Hub (Tailwind gray/blue), no lugar da paleta própria do sistema dela */
+  --bg: light-dark(#ffffff, #030712); --bg2: light-dark(#f9fafb, #111827); --bg3: light-dark(#f3f4f6, #1f2937);
+  --ink: light-dark(#111827, #f3f4f6); --ink2: light-dark(#6b7280, #9ca3af); --line: light-dark(#e5e7eb, #374151);
+  --blue: #2563eb; --nav: light-dark(#f9fafb, #111827); --navInk: light-dark(#111827, #f3f4f6);
+}
+body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+/* ---------- menu em barra no topo (o Hub já tem a barra lateral dele) ---------- */
+.app { display: block; }
+nav.side { position: sticky; top: 0; z-index: 30; height: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px;
+  padding: 8px clamp(12px, 2vw, 28px); border-bottom: 1px solid var(--line); overflow: visible; }
+nav.side .brand { display: none; }
+nav.side .ln-t { padding: 0 2px 0 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
+nav.side .linha { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0; padding: 0; }
+nav.side .linha:before { display: none; }
+nav.side .st { margin: 0; min-height: 30px; padding: 4px 10px; border-radius: 8px; font-size: 13.5px; color: var(--ink2); gap: 6px; }
+nav.side .st:before { width: 8px; height: 8px; border-width: 2px; margin: 0; background: transparent; }
+nav.side .st:hover { background: var(--bg3); color: var(--ink); }
+nav.side .st.on { background: var(--bg3); color: var(--ink); box-shadow: inset 0 -2px 0 var(--lc); }
+nav.side .st.on:before { background: var(--lc); }
+main { max-width: none; }
+.menu-btn { display: none !important; }
+@media (max-width: 900px) {
+  nav.side { position: static; transform: none !important; width: auto; inset: auto; }
+}
+
+/* células de turno: fundos claros (amarelo/verde/azul/rosa) também no tema escuro, então o texto fica escuro */
+.esc td.T, .esc td.A, .esc td.T *, .esc td.A * { color: #111827; }
+.esc td.T small, .esc td.T .muted { color: #374151; }
