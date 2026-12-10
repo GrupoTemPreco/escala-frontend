@@ -127,6 +127,7 @@ function salvarUnidadeVisual(cod) {
 
 /* ---------- tela ---------- */
 function vEscalasW(el) {
+  if (UI.un === 'rede') { el.innerHTML = '<div class="pg-h"><div><h1>Simulador de escalas</h1></div></div><div class="empty">Escolha uma loja no seletor do topo.</div>'; return; } /* ADAPTADO */
   const cod = unAtual(), un = S.unidades[cod]; if (!un) { el.innerHTML = '<div class="empty">Cadastre uma unidade.</div>'; return; }
   if (!S.recebidas.has('escalas') || !S.escalas || !S.recebidas.has('colaboradores') || !S.recebidas.has('ocorrencias')) { el.innerHTML = '<h1>Simulador de escalas</h1><div class="empty">Carregando as escalas salvas…</div>'; return; }
   const ws = wsAtual(), P = perAtual(); limparCtx(ws);
@@ -143,38 +144,51 @@ function vEscalasW(el) {
   let corpo;
   if (UI.gerando && UI.gerando.key === 'ws') corpo = `<div class="card"><b>Simulando…</b><div class="prog"><i style="width:${Math.round(UI.gerando.p * 100)}%"></i></div><small id="ws-txt">${esc(UI.gerando.txt || '')}</small></div>`;
   else if (!colabsUnidade(cod).length) corpo = `<div class="empty">Nenhum colaborador ativo na unidade ${esc(cod)}. <a href="#colaboradores">Cadastrar colaboradores</a></div>`;
-  else corpo = gradeWS(ws, vis, umaSem) + (umaSem ? detalheSemana(ws, vis[0]) : resumoPeriodo(ws));
+  else corpo = gradeWS(ws, vis, umaSem); /* ADAPTADO: resumo e alertas foram para o painel lateral */
 
-  el.innerHTML = `<div class="top"><div><h1>Simulador de escalas</h1><div class="sub">${esc(cod + ' — ' + un.nome)} · ${esc(rotPer)} · ${ws.semanas.length} semana(s) · <span id="ws-salvo">${chipSalvo(ws)}</span></div></div>
-  <div class="bar">${selUnidade()}</div></div>
-  ${/* ADAPTADO: no simulador, só o aviso vermelho (sem parâmetros); o amarelo fica no Dimensionamento */ estimativaBanner(un).includes('banner red') ? estimativaBanner(un) : ''}${bannerUnidade(un)}
-  <div class="card per"><div class="bar" style="gap:6px;align-items:flex-end;flex-wrap:wrap">
-    ${sel('p-tipo', 'Ver', [['semana', 'Uma semana'], ['mes', 'Mês inteiro'], ['data', 'A partir de uma data']], P.tipo)}
-    ${P.tipo === 'mes' ? campo('p-mes', 'Mês', ws.mes, { tipo: 'month' }) : campo('p-ini', P.tipo === 'data' ? 'A partir de' : 'Semana de', P.ini || UI.semana, { tipo: 'date' })}
-    ${P.tipo === 'data' ? sel('p-n', 'Por quantas semanas', [1, 2, 3, 4, 5, 6, 8, 10].map(n => [n, n + (n > 1 ? ' semanas' : ' semana')]), +P.n || 4) : ''}
-    <button id="p-ant" aria-label="Período anterior">◀</button><button id="p-prx" aria-label="Próximo período">▶</button>
-    <span class="tabs" style="margin:0 0 0 8px"><button data-vis="tudo" class="${ws.vista === 'tudo' ? 'on' : ''}">Período todo</button>${ws.semanas.map((s, i) => `<button data-vis="${s}" class="${ws.vista === s ? 'on' : ''}">Sem. ${i + 1} · ${C.fmtData(s).slice(0, 5)}</button>`).join('')}</span></div></div>
-  ${desatual.length ? `<div class="banner"><b>Regras ou cadastros mudaram</b> depois da última simulação de ${desatual.length} semana(s) (${desatual.map(s => C.fmtData(s).slice(0, 5)).join(', ')}). Os alertas abaixo já usam as regras novas. Para reajustar a escala, clique em <b>Simular</b> — os dias que você editou continuam travados 🔒.</div>` : ''}
-  ${fora.length ? `<div class="banner">Fora da escala nesta simulação: <b>${esc(fora.map(c => c.nome).join(', '))}</b>. Para publicar, todos os ativos precisam estar na escala (ou ter a ausência registrada em Ocorrências).</div>` : ''}
-  ${semEsc.length ? `<div class="banner"><b>Colaborador(es) sem escala</b> em semana já montada: ${semEsc.map(([s, l]) => `${C.fmtData(s).slice(0, 5)}: ${esc(l.map(p => p.nome).join(', '))}`).join(' · ')}. Aparecem com “—”. Para encaixar sem mexer nos demais: <b>Simular</b> → “Só os colaboradores que eu escolher”.</div>` : ''}
-  ${painelSimular(ws)}
-  <div class="bar tool" style="margin:10px 0;gap:6px;flex-wrap:wrap;align-items:center">
-    <button id="w-und" ${ws.hist.length ? '' : 'disabled'} title="Desfazer (Ctrl+Z)">↶ Desfazer</button><button id="w-red" ${ws.fut.length ? '' : 'disabled'} title="Refazer (Ctrl+Y)">↷ Refazer</button>
-    <span class="sep"></span><span class="muted">Ao clicar num dia:</span>
-    <span class="tabs" style="margin:0"><button data-fe="editar" class="${ferr === 'editar' ? 'on' : ''}">✎ Editar</button><button data-fe="travar" class="${ferr === 'travar' ? 'on' : ''}">🔒 Travar/destravar</button><button data-fe="pincel" class="${ferr === 'pincel' ? 'on' : ''}">🖌 Pincel</button></span>
-    ${ferr === 'pincel' ? `<span class="pal">${[1, 2, 3, 4].map(i => `<button data-cor="${i}" class="cor ${ws.cor === i ? 'on' : ''}" style="background:${PINCEL[i].css}" title="${esc(rot[i - 1] || PINCEL[i].nome)}">${esc(rot[i - 1] || PINCEL[i].nome)}</button>`).join('')}<button data-cor="0" class="cor ${ws.cor === 0 ? 'on' : ''}" title="Apagar cor">⌫ Borracha</button></span>
-      <label class="chk"><input type="radio" name="w-alvo" value="dia" ${ws.alvoCor !== 'linha' ? 'checked' : ''}>pintar o dia</label><label class="chk"><input type="radio" name="w-alvo" value="linha" ${ws.alvoCor === 'linha' ? 'checked' : ''}>pintar a linha do colaborador</label>` : ''}
-  </div>
-  <div class="bar" style="margin:0 0 10px;gap:6px;flex-wrap:wrap">
-    ${/* ADAPTADO: só admin ou responsável pelo RH publica; os demais trabalham no próprio rascunho */ S.podePublicar ? `<button class="danger" id="w-pub" ${ws.semanas.some(s => ws.W[s].itens) ? '' : 'disabled'}>Publicar escala…</button>` : '<span class="muted" title="Só o responsável pelo RH publica">Seu rascunho fica salvo só para você. Quem publica é o responsável pelo RH.</span>'}
-    <button id="w-exp">Baixar PDF / Excel…</button>
-    ${pubs.some(Boolean) ? `<button id="w-comp" class="${UI.compPub ? 'pri' : ''}">${UI.compPub ? 'Ocultar comparação' : 'Comparar com a publicada'}</button>` : ''}
-    ${umaSem ? `<button id="w-vers" ${escPub(ws.W[vis[0]].key) ? '' : 'disabled'}>Versões publicadas</button>` : ''}
-    <button id="w-desc" ${nRasc ? '' : 'disabled'}>Descartar rascunho…</button>
-    <button id="w-ord-ent" class="sm">Organizar por horário de entrada</button><button id="w-ord-cad" class="sm">Ordem do cadastro</button>
-  </div>
-  <p class="muted" style="margin:-4px 0 8px">${nVaz ? `<b>${nVaz} semana(s) ainda sem escala</b> — use <b>Simular</b>. ` : ''}${nRasc ? `${nRasc} semana(s) com rascunho ainda não publicado. ` : ''}${ws.semanas.map((s, i) => `Sem. ${i + 1}: ${sitSem(s)}`).join(' ')}</p>
-  ${corpo}`;
+  /* ADAPTADO: layout enxuto — ações principais no topo, o resto no menu "⋯"; Simular, alertas e legenda em painéis laterais */
+  const nBloq = vis.reduce((a, s) => a + (ws.W[s].itens ? relSemana(ws, s).rel.resumo.bloqueios : 0), 0); // só das semanas mostradas
+  const nFil = Object.values(UI.filtro || {}).filter(Boolean).length;
+  const cargosUn = [...new Set(colabsUnidade(cod).map(c => c.cargo).filter(Boolean))].sort();
+  const pnl = UI.painel || null;
+  const dotSem = s => { const w = ws.W[s], pub = escPub(w.key); return w.fonte === 'rascunho' ? '<i class="pt rasc" title="rascunho"></i>' : pub ? `<i class="pt pub" title="publicada v${pub.versao}"></i>` : '<i class="pt vaz" title="sem escala"></i>'; };
+  const avisos = [
+    estimativaBanner(un).includes('banner red') ? estimativaBanner(un) : '', bannerUnidade(un),
+    desatual.length ? `<div class="banner"><b>Regras ou cadastros mudaram</b> depois da última simulação de ${desatual.map(s => C.fmtData(s).slice(0, 5)).join(', ')}. Clique em <b>Simular</b> para reajustar — os dias editados continuam travados 🔒.</div>` : '',
+    fora.length ? `<div class="banner">Fora da escala nesta simulação: <b>${esc(fora.map(c => c.nome).join(', '))}</b>.</div>` : '',
+    semEsc.length ? `<div class="banner"><b>Sem escala</b> em semana já montada: ${semEsc.map(([s, l]) => `${C.fmtData(s).slice(0, 5)}: ${esc(l.map(p => p.nome).join(', '))}`).join(' · ')}. Use <b>Simular</b> → “Só os colaboradores que eu escolher”.</div>` : ''].join('');
+  el.innerHTML = `<div class="pg-h"><div><h1>Simulador de escalas</h1><div class="sub">${esc(cod + ' · ' + un.nome)} · ${esc(rotPer)} · <span id="ws-salvo">${chipSalvo(ws)}</span></div></div>
+  <div class="acoes"><button class="pri" id="w-simular">Simular</button>
+    ${S.podePublicar ? `<button class="danger" id="w-pub" ${ws.semanas.some(s => ws.W[s].itens) ? '' : 'disabled'}>Publicar…</button>` : ''}
+    <button id="w-alertas" class="${nBloq ? 'tem-al' : ''}" title="Resumo, cobertura por hora e alertas">${nBloq ? `⚠ ${nBloq} bloqueio${nBloq > 1 ? 's' : ''}` : 'Resumo e alertas'}</button>
+    <div class="dd"><button class="mi icone" aria-label="Mais ações" aria-haspopup="true">⋯</button><div class="ddm dir">
+      <button id="w-exp">Baixar PDF / Excel</button>
+      ${pubs.some(Boolean) ? `<button id="w-comp">${UI.compPub ? 'Ocultar comparação' : 'Comparar com a publicada'}</button>` : ''}
+      ${umaSem ? `<button id="w-vers" ${escPub(ws.W[vis[0]].key) ? '' : 'disabled'}>Versões publicadas</button>` : ''}
+      <button id="w-desc" ${nRasc ? '' : 'disabled'}>Descartar meu rascunho</button><hr>
+      <button id="w-ord-ent">Ordenar por horário de entrada</button><button id="w-ord-cad">Ordem do cadastro</button><hr>
+      <button id="w-leg">Legenda e cores do pincel</button></div></div></div></div>
+  ${S.podePublicar ? '' : '<p class="nota">Seu rascunho fica salvo só para você. Quem publica é o responsável pelo RH.</p>'}
+  ${avisos}
+  <div class="per2"><div class="perctl">
+    ${sel('p-tipo', 'Ver', [['semana', 'Semana'], ['mes', 'Mês'], ['data', 'A partir de']], P.tipo)}
+    ${P.tipo === 'mes' ? campo('p-mes', 'Mês', ws.mes, { tipo: 'month' }) : campo('p-ini', P.tipo === 'data' ? 'Início' : 'Semana de', P.ini || UI.semana, { tipo: 'date' })}
+    ${P.tipo === 'data' ? sel('p-n', 'Semanas', [1, 2, 3, 4, 5, 6, 8, 10].map(n => [n, String(n)]), +P.n || 4) : ''}
+    <button id="p-ant" class="icone" aria-label="Período anterior">‹</button><button id="p-prx" class="icone" aria-label="Próximo período">›</button></div>
+    <div class="abas">${ws.semanas.length > 1 ? `<button data-vis="tudo" class="${ws.vista === 'tudo' ? 'on' : ''}">Todas</button>` : ''}${ws.semanas.map(s => `<button data-vis="${s}" class="${ws.vista === s || ws.semanas.length === 1 ? 'on' : ''}">${dotSem(s)}${C.fmtData(s).slice(0, 5)}–${C.fmtData(C.addDays(s, 6)).slice(0, 5)}</button>`).join('')}</div></div>
+  <div class="tool2"><div class="seg">
+      <button id="w-und" class="icone" ${ws.hist.length ? '' : 'disabled'} title="Desfazer (Ctrl+Z)">↶</button><button id="w-red" class="icone" ${ws.fut.length ? '' : 'disabled'} title="Refazer (Ctrl+Y)">↷</button>
+      <span class="sep"></span>
+      <button data-fe="editar" class="${ferr === 'editar' ? 'on' : ''}" title="Clicar num dia abre a edição">✎ Editar</button><button data-fe="travar" class="${ferr === 'travar' ? 'on' : ''}" title="Clicar num dia trava/destrava (o Simular não altera)">🔒 Travar</button><button data-fe="pincel" class="${ferr === 'pincel' ? 'on' : ''}" title="Clicar num dia pinta com a cor escolhida">🖌 Pincel</button>
+      ${ferr === 'pincel' ? `<span class="pal">${[1, 2, 3, 4].map(i => `<button data-cor="${i}" class="cor ${ws.cor === i ? 'on' : ''}" style="background:${PINCEL[i].css}" title="${esc(rot[i - 1] || PINCEL[i].nome)}">${esc(rot[i - 1] || PINCEL[i].nome)}</button>`).join('')}<button data-cor="0" class="cor ${ws.cor === 0 ? 'on' : ''}" title="Apagar cor">⌫</button></span>
+        <label class="chk"><input type="radio" name="w-alvo" value="dia" ${ws.alvoCor !== 'linha' ? 'checked' : ''}>dia</label><label class="chk"><input type="radio" name="w-alvo" value="linha" ${ws.alvoCor === 'linha' ? 'checked' : ''}>linha</label>` : ''}
+    </div><div class="seg"><button id="w-filtro" class="${UI.filtroAberto || nFil ? 'on' : ''}">Filtros${nFil ? ` (${nFil})` : ''}</button><button id="w-ind" class="${UI.ind ? 'on' : ''}" title="Presentes no pico e folgas por dia">Indicadores</button></div></div>
+  ${UI.filtroAberto ? `<div class="filtros">${sel('w-fcargo', 'Cargo', cargosUn.map(c => [c, nomeCargo(c)]), (UI.filtro || {}).cargo, { vazio: 'Todos' })}${sel('w-ffaixa', 'Entrada mais comum', [['tm', 'Manhã (até 08:00)'], ['ti', 'Intermediário (08:01–12:00)'], ['tt', 'Tarde (a partir de 12:01)']], (UI.filtro || {}).faixa, { vazio: 'Qualquer' })}<button id="w-flimpa" class="sm">Limpar filtros</button></div>` : ''}
+  ${corpo}
+  <div class="veu ${pnl ? 'on' : ''}" data-fechar></div>
+  <aside class="drawer ${pnl === 'simular' ? 'on' : ''}" aria-label="Simular"><div class="dr-h"><b>Simular</b><button class="icone" data-fechar aria-label="Fechar">✕</button></div><div class="dr-b">${painelSimular(ws)}</div></aside>
+  <aside class="drawer largo ${pnl === 'alertas' ? 'on' : ''}" aria-label="Resumo e alertas"><div class="dr-h"><b>${umaSem ? `Semana de ${C.fmtData(vis[0])}` : 'Resumo do período'}</b><button class="icone" data-fechar aria-label="Fechar">✕</button></div><div class="dr-b">${UI.gerando ? '' : umaSem ? detalheSemana(ws, vis[0]) : resumoPeriodo(ws)}</div></aside>
+  <aside class="drawer ${pnl === 'legenda' ? 'on' : ''}" aria-label="Legenda"><div class="dr-h"><b>Legenda e cores</b><button class="icone" data-fechar aria-label="Fechar">✕</button></div><div class="dr-b">${legendaWS(cod)}</div></aside>`;
   ligarWS(el, ws, vis);
 }
 
@@ -185,6 +199,9 @@ function gradeWS(ws, vis, umaSem) {
   const ids = [], nomes = {}, cargo = {};
   vis.forEach(s => ordemIdx(R[s].ctx).forEach(pi => { const p = R[s].ctx.pessoas[pi]; if (!nomes[p.id]) { ids.push(p.id); nomes[p.id] = p.nome; cargo[p.id] = p; } }));
   const ord = ordenarIds(cod, ids); ws._ids = ord;
+  /* ADAPTADO: filtros (cargo, faixa de entrada mais comum) — só escondem linhas, a ordem salva continua a completa */
+  const F = UI.filtro || {}, faixaDe = id => { const n = {}; vis.forEach(s => { const r = R[s], pi = r.ctx.pessoas.findIndex(p => p.id === id); if (pi >= 0) r.est[pi].forEach(x => { if (x.t === 'T') { const f = C.faixaEntrada(x.e); n[f] = (n[f] || 0) + 1; } }); }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ''; };
+  const mostrar = ord.filter(id => (!F.cargo || (S.colaboradores[id] || {}).cargo === F.cargo) && (!F.faixa || faixaDe(id) === F.faixa));
   const dias = vis.flatMap((s, w) => [0, 1, 2, 3, 4, 5, 6].map(k => ({ s, w, k, data: C.addDays(s, k), dia: R[s].ctx.dias[k] })));
   const sep = d => d.k === 0 && d.w > 0 ? ' sepw' : '', foraMes = d => ws.mes && ws.vista === 'tudo' && !d.data.startsWith(ws.mes) ? ' fmes' : '';
   const cel = (id, d) => {
@@ -196,19 +213,23 @@ function gradeWS(ws, vis, umaSem) {
     const at = x.t !== 'A' || ws.ferr === 'pincel' ? ` data-s="${d.s}" data-id="${esc(id)}" data-k="${d.k}" tabindex="0"` : '';
     if (semIt && x.t !== 'A') return `<td class="c sem ed${sep(d)}${foraMes(d)}"${st}${at.replace('tabindex', 'title="Sem escala — clique para preencher ou use Simular" tabindex')}>—</td>`;
     if (umaSem) return `<td class="${cls}"${st}${at}>${ic}${cel0(x, p)}</td>`;
-    return x.t === 'T' ? `<td class="${cls}"${st}${at}>${ic}<b>${C.hhmm(x.e)}</b><br><small>${C.hhmm(C.fimTurno(x, p.jor))}</small></td>` : x.t === 'F' ? `<td class="${cls}"${st}${at}>${ic}<b>F</b></td>` : `<td class="${cls}"${st}${at} title="${esc(x.motivo || '')}"><small>Aus.</small></td>`;
+    return x.t === 'T' ? `<td class="${cls}"${st}${at} title="${C.hhmm(x.e)}–${C.hhmm(C.fimTurno(x, p.jor))}">${ic}<b>${C.hhmm(x.e)}</b></td>` : x.t === 'F' ? `<td class="${cls}"${st}${at}>${ic}<b>F</b></td>` : `<td class="${cls}"${st}${at} title="${esc(x.motivo || '')}"><small>Aus.</small></td>`;
   };
   const tot = id => { let f = 0, m = 0; vis.forEach(s => { const r = R[s], pi = r.ctx.pessoas.findIndex(p => p.id === id); if (pi < 0) return; const semIt = !ws.W[s].itens || !ws.W[s].itens[id]; r.est[pi].forEach(x => { if (x.t === 'F' && !semIt) f++; if (x.t === 'T') m += C.minTrab(x, r.ctx.pessoas[pi].jor); }); }); return `<td class="n"><b>${f}</b></td><td class="n">${C.hhmm(m)}</td>`; };
   const trTodas = id => vis.every(s => [0, 1, 2, 3, 4, 5, 6].every(k => ws.W[s].travas.has(id + '|' + k)));
   const linhaFol = (rotulo, sub, f) => `<tr class="fol"><td class="nm"><b>${rotulo}</b>${sub ? `<br><small>${sub}</small>` : ''}</td>${dias.map(d => f(d)).join('')}<td></td><td></td></tr>`;
   const folD = (d, g) => { const fol = R[d.s].rel.folgas, l = fol.dist.find(x => x.k === d.k); if (!l) return `<td class="n${sep(d)}">—</td>`; const v = g ? l[g] : l.total, mx = g === 'M' ? fol.maxM : g === 'T' ? fol.maxT : fol.maxD; return `<td class="n${sep(d)} ${v > mx ? 'ruim' : ''}">${v}</td>`; };
-  return `<div class="scroll"><table class="esc ws ${umaSem ? '' : 'mes'}"><thead><tr><th>Colaborador</th>${dias.map(d => `<th class="${d.k === 6 || d.dia.feriado ? 'dom' : ''}${sep(d)}${foraMes(d)}">${C.SEMANA[d.k].slice(0, 3)} ${C.fmtData(d.data).slice(0, 5)}${umaSem || d.dia.feriado ? `<br><small class="${d.dia.feriado ? 'fer' : ''}">${d.dia.feriado ? esc(d.dia.feriado.nome) : d.dia.aberto ? C.hhmm(d.dia.abre) + '–' + C.hhmm(d.dia.fecha) : 'fechada'}</small>` : ''}</th>`).join('')}<th class="n">Folgas</th><th class="n">Horas</th></tr>
+  return `<div class="scroll"><table class="esc ws ${umaSem ? '' : 'mes'} ${UI.ind ? 'com-ind' : ''}"><thead><tr><th>Colaborador</th>${dias.map(d => `<th class="${d.k === 6 || d.dia.feriado ? 'dom' : ''}${sep(d)}${foraMes(d)}">${C.SEMANA[d.k].slice(0, 3)} ${C.fmtData(d.data).slice(0, 5)}${umaSem || d.dia.feriado ? `<br><small class="${d.dia.feriado ? 'fer' : ''}">${d.dia.feriado ? esc(d.dia.feriado.nome) : d.dia.aberto ? C.hhmm(d.dia.abre) + '–' + C.hhmm(d.dia.fecha) : 'fechada'}</small>` : ''}</th>`).join('')}<th class="n">Folgas</th><th class="n">Horas</th></tr>
   ${umaSem ? '' : `<tr><th></th>${vis.map((s, w) => `<th colspan="7" class="wk${w > 0 ? ' sepw' : ''}">Semana ${ws.semanas.indexOf(s) + 1}${ws.W[s].folgas != null ? ` · <b>${ws.W[s].folgas} folga${ws.W[s].folgas > 1 ? 's' : ''} (transição)</b>` : ''} · ${ws.W[s].fonte === 'rascunho' ? 'rascunho' : ws.W[s].fonte === 'publicada' ? 'publicada' : 'sem escala'}</th>`).join('')}<th></th><th></th></tr>`}</thead><tbody>
-  ${ord.map((id, pos) => { const c = cl[id]; return `<tr data-row="${esc(id)}"><td class="nm"${c ? ` style="background:${PINCEL[c].css}"` : ''}><div class="nmw"><div class="mv"><button class="sm" data-up="${pos}" ${pos === 0 ? 'disabled' : ''} aria-label="Subir ${esc(nomes[id])}" title="Subir">▲</button><button class="sm" data-dn="${pos}" ${pos === ord.length - 1 ? 'disabled' : ''} aria-label="Descer ${esc(nomes[id])}" title="Descer">▼</button></div><div class="who" draggable="true" data-drag="${esc(id)}" data-nm="${esc(id)}" title="Arraste para mudar a posição${ws.ferr === 'pincel' && ws.alvoCor === 'linha' ? ' · clique para pintar a linha' : ''}"><b>${esc(nomes[id])}</b><small>${esc(id.startsWith('sim-') ? 'simulado' : nomeCargo((S.colaboradores[id] || {}).cargo))}${c && rot[c - 1] ? ' · ' + esc(rot[c - 1]) : ''}</small></div><button class="sm lkr ${trTodas(id) ? 'on' : ''}" data-lkr="${esc(id)}" title="${trTodas(id) ? 'Destravar todos os dias mostrados' : 'Travar todos os dias mostrados (o Simular não altera esta pessoa)'}">🔒</button></div></td>${dias.map(d => cel(id, d)).join('')}${tot(id)}</tr>`; }).join('')}
+  ${mostrar.map(id => { const pos = ord.indexOf(id), c = cl[id]; return `<tr data-row="${esc(id)}"><td class="nm"${c ? ` style="background:${PINCEL[c].css}"` : ''}><div class="nmw"><div class="mv"><button class="sm" data-up="${pos}" ${pos === 0 ? 'disabled' : ''} aria-label="Subir ${esc(nomes[id])}" title="Subir">▲</button><button class="sm" data-dn="${pos}" ${pos === ord.length - 1 ? 'disabled' : ''} aria-label="Descer ${esc(nomes[id])}" title="Descer">▼</button></div><div class="who" draggable="true" data-drag="${esc(id)}" data-nm="${esc(id)}" title="Arraste para mudar a posição${ws.ferr === 'pincel' && ws.alvoCor === 'linha' ? ' · clique para pintar a linha' : ''}"><b>${esc(nomes[id])}</b><small>${esc(id.startsWith('sim-') ? 'simulado' : nomeCargo((S.colaboradores[id] || {}).cargo))}${c && rot[c - 1] ? ' · ' + esc(rot[c - 1]) : ''}</small></div><button class="sm lkr ${trTodas(id) ? 'on' : ''}" data-lkr="${esc(id)}" title="${trTodas(id) ? 'Destravar todos os dias mostrados' : 'Travar todos os dias mostrados (o Simular não altera esta pessoa)'}">🔒</button></div></td>${dias.map(d => cel(id, d)).join('')}${tot(id)}</tr>`; }).join('')}
   ${linhaFol('Presentes no pico', '', d => { const sl = R[d.s].rel.dias[d.k].slots; return `<td class="n${sep(d)}">${sl.length ? Math.max(...sl.map(x => x.presentes)) : '—'}</td>`; })}
   ${linhaFol('Folgas — manhã', '', d => folD(d, 'M'))}${linhaFol('Folgas — tarde', '', d => folD(d, 'T'))}${linhaFol('Folgas — total', 'vermelho = acima do equilíbrio', d => folD(d, null))}
-  </tbody></table></div>
-  <div class="legend" style="margin-top:6px"><span><i class="lg tm"></i>manhã (até 08:00)</span><span><i class="lg ti"></i>intermediário (08:01–12:00)</span><span><i class="lg tt"></i>tarde (a partir de 12:01)</span><span><i class="lg fg"></i>folga</span><span><i class="lg au"></i>ausência</span><span>🔒 travado (o Simular não altera)</span>${UI.compPub ? '<span>contorno tracejado: diferente da publicada</span>' : ''}</div>
+  </tbody></table></div>${mostrar.length < ord.length ? `<p class="nota">Mostrando ${mostrar.length} de ${ord.length} colaboradores (filtros ativos).</p>` : ''}`;
+}
+/* ADAPTADO: legenda e nomes das cores do pincel (painel lateral) */
+function legendaWS(cod) {
+  const rot = rotulosCor(cod);
+  return `<div class="legend" style="margin-top:6px"><span><i class="lg tm"></i>manhã (até 08:00)</span><span><i class="lg ti"></i>intermediário (08:01–12:00)</span><span><i class="lg tt"></i>tarde (a partir de 12:01)</span><span><i class="lg fg"></i>folga</span><span><i class="lg au"></i>ausência</span><span>🔒 travado (o Simular não altera)</span>${UI.compPub ? '<span>contorno tracejado: diferente da publicada</span>' : ''}</div>
   <div class="legend rot"><b>Cores do pincel:</b>${[1, 2, 3, 4].map(i => `<label><i class="lg" style="background:${PINCEL[i].css}"></i><input class="rot-c" data-i="${i - 1}" value="${esc(rot[i - 1] || '')}" placeholder="${PINCEL[i].nome} — dê um nome (ex.: Gerente)" maxlength="30"></label>`).join('')}</div>`;
 }
 function cel0(x, p) { if (x.t === 'T') { const iv = C.ivDur(x, p.jor); return `<b>${C.hhmm(x.e)}–${C.hhmm(C.fimTurno(x, p.jor))}</b><br><small>${x.i == null || !iv ? 'sem intervalo' : 'int ' + C.hhmm(x.i) + (x.iv != null ? ' (' + iv + ' min)' : '')}${x.red ? ' · reduzido' : ''}</small>`; } if (x.t === 'A') return `<b>Ausente</b><br><small>${esc(x.motivo || '')}</small>`; return 'Folga'; }
@@ -248,7 +269,7 @@ function painelSimular(ws) {
   const cod = ws.cod, O = UI.simOpt = UI.simOpt && UI.simOpt.key === ws.key ? UI.simOpt : { key: ws.key, folgas: 'normal', n1: 1, mod: 'seguinte', manter: true, quem: 'todos', pessoas: [], comparar: false, sem: ws.semanas.filter(s => ws.W[s].fonte !== 'publicada' && C.addDays(s, 6) >= hoje()) };
   const aberto = UI.simAberto ?? false; /* ADAPTADO: o bloco Simular começa fechado (tela menos carregada) */
   const cs = colabsUnidade(cod), cfg = cfgTransicao(cod), pessoasOpc = [...cs.filter(c => modoT(cfg, c.id) !== 'fora'), ...cfg.extras];
-  return `<details class="card sim" ${aberto ? 'open' : ''} id="sim-box"><summary><b>Simular</b> <span class="muted">— gerar automaticamente seguindo as regras atuais da unidade (folga fixa, domingos, “não folgar juntos”, horários, ocorrências)</span></summary>
+  return `<div class="sim" id="sim-box"><p class="muted" style="margin-top:0">Gera automaticamente seguindo as regras da unidade: folga fixa, domingos, “não folgar juntos”, horários e ocorrências.</p>
   <div class="grid" style="margin-top:8px">
     <div class="full"><label>Semanas a simular</label><div class="bar" style="gap:4px 12px;flex-wrap:wrap">${ws.semanas.map((s, i) => `<label class="chk"><input type="checkbox" class="o-sem" value="${s}" ${O.sem.includes(s) ? 'checked' : ''}>Sem. ${i + 1} · ${C.fmtData(s).slice(0, 5)} <small class="muted">(${ws.W[s].fonte === 'rascunho' ? 'rascunho' : ws.W[s].fonte === 'publicada' ? 'publicada' : 'sem escala'})</small></label>`).join('')}</div></div>
     ${sel('o-fol', 'Folgas', [['normal', '5x2 normal — 2 folgas por semana'], ['trans', 'Transição — folgas acumuladas']], O.folgas)}
@@ -260,7 +281,7 @@ function painelSimular(ws) {
   </div>
   <p class="muted" id="o-plano"></p>
   ${blocoColabTransicao(cod)}
-  <div class="bar" style="margin-top:10px"><button class="pri" id="o-run" ${UI.gerando ? 'disabled' : ''}>Simular</button><span class="muted">O resultado vira o rascunho das semanas marcadas (salvo automaticamente). Dá para desfazer.</span></div></details>`;
+  <div class="bar" style="margin-top:10px"><button class="pri" id="o-run" ${UI.gerando ? 'disabled' : ''}>Simular</button><span class="muted">O resultado vira o seu rascunho das semanas marcadas (salvo automaticamente). Dá para desfazer.</span></div></div>`;
 }
 function planoSim(O, n) { if (O.folgas !== 'trans') return Array(n).fill(null); const b = planoTransicao(+O.n1, O.mod); const p = b.slice(0, n); while (p.length < n) p.push(null); return p.map(x => x === 2 ? null : x); }
 
@@ -360,7 +381,16 @@ function ligarWS(el, ws, vis) {
     if (!funcoes.length) return toast('Marque ao menos uma função.');
     cfg.extras.push({ id: 'sim-' + Date.now().toString(36), nome: nome + ' (simulado)', cargo: cg.value, funcoes, jornadaId: $('#t-xjor', el).value, entradaFixa: $('#t-xent', el).value, folgaFixa: [], domingos: null, situacao: 'ativo', contrato: 'CLT', sexo: '', disponibilidade: { dias: [], ini: '', fim: '' }, simulado: true, plano: $('#t-xpl', el).checked });
     mudouCfg(); toast('Colaborador simulado incluído. Clique em Simular para encaixá-lo na escala.'); };
-  $('#o-run', el).onclick = () => simularWS(ws);
+  $('#o-run', el).onclick = () => { UI.painel = null; simularWS(ws); };
+  /* ADAPTADO: painéis laterais, filtros e indicadores */
+  const abrir = p => () => { UI.painel = UI.painel === p ? null : p; render(); };
+  $('#w-simular', el).onclick = abrir('simular'); $('#w-alertas', el).onclick = abrir('alertas'); $('#w-leg', el).onclick = abrir('legenda');
+  $$('[data-fechar]', el).forEach(b => b.onclick = () => { UI.painel = null; render(); });
+  $('#w-filtro', el).onclick = () => { UI.filtroAberto = !UI.filtroAberto; render(); };
+  $('#w-ind', el).onclick = () => { UI.ind = !UI.ind; render(); };
+  const fc = $('#w-fcargo', el); if (fc) fc.onchange = () => { UI.filtro = { ...(UI.filtro || {}), cargo: fc.value }; render(); };
+  const ff = $('#w-ffaixa', el); if (ff) ff.onchange = () => { UI.filtro = { ...(UI.filtro || {}), faixa: ff.value }; render(); };
+  const fl = $('#w-flimpa', el); if (fl) fl.onclick = () => { UI.filtro = {}; render(); };
 }
 
 async function clicarCelula(ws, s, id, k) {

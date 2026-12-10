@@ -9,7 +9,14 @@ let rotaAnt = null;
 const rota = () => { const h = location.hash.replace('#', ''); return ROTAS[h] ? h : 'painel'; };
 function render() {
   const r = rota(), nav = $('#nav');
-  nav.innerHTML = `<div class="brand">Sistema Inteligente<br>de Gestão de Escalas<small>12 drogarias · piloto: unidade 02</small></div>` + MENU.map(([t, cls, itens]) => `${t ? `<div class="ln-t">${t}</div>` : ''}<div class="linha ${cls || 'ln-ctl'}" style="${!t ? '--lc:#ffffff' : ''}">${itens.map(k => `<a class="st ${k === r ? 'on' : ''}" href="#${k}">${ROTAS[k][0]}</a>`).join('')}</div>`).join('');
+  /* ADAPTADO: barra única no topo — menus que abrem ao passar o mouse (ou clicar) e a loja escolhida vale para todas as telas */
+  const grupoDe = k => MENU.find(([, , itens]) => itens.includes(k));
+  const gAtual = grupoDe(r);
+  nav.innerHTML = `<div class="menu">${MENU.map(([t, cls, itens]) => !t
+      ? itens.map(k => `<a class="mi ${k === r ? 'on' : ''}" href="#${k}">${ROTAS[k][0]}</a>`).join('')
+      : `<div class="dd ${cls} ${gAtual && gAtual[0] === t ? 'on' : ''}"><button class="mi" aria-haspopup="true">${t} <span class="car">▾</span></button><div class="ddm">${itens.map(k => `<a class="${k === r ? 'on' : ''}" href="#${k}">${ROTAS[k][0]}</a>`).join('')}</div></div>`).join('')}</div>
+    <div class="topo-dir">${lista('unidades').length ? `<select id="g-un" aria-label="Loja"><option value="rede" ${UI.un === 'rede' ? 'selected' : ''}>Todas as lojas</option>${unidadesOrd().map(u => `<option value="${esc(u.cod)}" ${u.cod === UI.un ? 'selected' : ''}>${esc(u.cod)} · ${esc(u.nome)}</option>`).join('')}</select>` : ''}</div>`;
+  const gu = $('#g-un'); if (gu) gu.onchange = async () => { if (UI.ws && (UI.ws.tSalvar || UI.ws.salvando)) await salvarRascunhos(UI.ws); UI.un = gu.value; lsSet('un', UI.un); UI.esc = null; UI.sim = null; render(); };
   const main = $('#main'), y = window.scrollY;
   let aviso = '';
   if (S.estado === 'carregando') aviso = '<div class="banner blue">Carregando dados…</div>';
@@ -27,6 +34,14 @@ function render() {
   if (rotaAnt !== r) { window.scrollTo(0, 0); rotaAnt = r; nav.classList.remove('open'); document.title = ROTAS[r][0] + ' · Gestão de Escalas'; } else window.scrollTo(0, y);
 }
 window.addEventListener('hashchange', render);
+/* ADAPTADO: menus suspensos (topo e "⋯") abrem no clique e fecham ao clicar fora ou escolher; Esc fecha painéis */
+document.addEventListener('click', e => {
+  const b = e.target.closest('.dd > button'), d = b && b.parentElement, ab = d && d.classList.contains('aberto');
+  document.querySelectorAll('.dd.aberto').forEach(x => { if (x !== d || ab) x.classList.remove('aberto'); });
+  if (d && !ab) d.classList.add('aberto');
+  if (!b && e.target.closest('.ddm')) document.querySelectorAll('.dd.aberto').forEach(x => x.classList.remove('aberto'));
+});
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; document.querySelectorAll('.dd.aberto').forEach(x => x.classList.remove('aberto')); if (UI.painel) { UI.painel = null; render(); } });
 window.addEventListener('beforeunload', e => { if (UI.ws && (UI.ws.tSalvar || UI.ws.salvando || UI.ws.sujas.size)) { salvarRascunhos(UI.ws); e.preventDefault(); e.returnValue = ''; } });
 render();
 iniciarDados();
