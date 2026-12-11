@@ -36,6 +36,7 @@ const css = ler('fonte/style.css') + '\n' + (fs.existsSync(path.join(aqui, 'tema
 const js = ['ui-base.js', 'ui-cadastros.js', 'ui-operacao.js', 'ui-controle.js', 'ui-export.js', 'ui-escalas.js', 'ui-main.js'].map((f) => ler('fonte/' + f)).join('\n');
 const core = ler('fonte/core.js');
 const adaptador = ler('adaptador.js');
+const assistente = ler('assistente.js');
 const seguro = (s) => s.replace(/<\/script/gi, '<\\/script');
 
 const html = `<!DOCTYPE html>
@@ -51,6 +52,7 @@ const html = `<!DOCTYPE html>
 <script>${seguro(core)}</script>
 <script>{
 ${seguro(js)}
+${seguro(assistente)}
 }</script>
 </body></html>`;
 

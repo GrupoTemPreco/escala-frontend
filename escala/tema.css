@@ -212,3 +212,32 @@ table.cal td .chip { font-size: 10.5px; max-width: 100%; overflow: hidden; text-
 .cal-lista > div:last-child { border-bottom: 0; }
 .cal-lista > div.clicavel:hover { background: var(--bg3); }
 details.secao summary select { width: auto; min-height: 28px; padding: 2px 6px; font-weight: 600; }
+
+/* ---------- assistente de IA ---------- */
+#g-ia { color: var(--azul); border-color: light-dark(#bfdbfe, rgba(59, 130, 246, .3)); }
+.drawer.ia { width: min(480px, 96vw); z-index: 90; }
+.drawer.ia .dr-h > div { display: flex; align-items: center; gap: 6px; }
+.ia-modos { display: grid; gap: 8px; }
+.ia-modos button { display: grid; gap: 2px; text-align: left; padding: 12px 14px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--raio); cursor: pointer; }
+.ia-modos button:hover { border-color: var(--azul); }
+.ia-modos small, .ia-lista small { color: var(--ink2); font-size: 12px; }
+.ia-h { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink2); margin: 18px 0 6px; }
+.ia-lista { display: grid; }
+.ia-lista button { display: grid; gap: 1px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 2px; cursor: pointer; }
+.ia-lista button:hover span { color: var(--azul); }
+.ia-msgs { display: flex; flex-direction: column; gap: 8px; }
+.ia-m { max-width: 88%; padding: 8px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; }
+.ia-m.user { align-self: flex-end; background: var(--blue); color: #fff; border-bottom-right-radius: 4px; }
+.ia-m.assistant { align-self: flex-start; background: var(--bg3); border-bottom-left-radius: 4px; }
+.ia-m.pensando { color: var(--ink2); font-style: italic; }
+.ia-sug { display: grid; gap: 6px; }
+.ia-sug button { text-align: left; font-size: 13px; background: var(--bg2); border: 1px dashed var(--line2); }
+.ia-card { border: 1px solid var(--azul); border-radius: var(--raio); padding: 10px 12px; background: light-dark(#eff6ff, rgba(59, 130, 246, .08)); font-size: 13px; display: grid; gap: 6px; }
+.ia-card.confirmada { border-color: #10b981; background: light-dark(#ecfdf5, rgba(16, 185, 129, .08)); }
+.ia-card.descartada { opacity: .6; border-color: var(--line2); background: var(--bg2); }
+.ia-card.erro { border-color: #ef4444; }
+.ia-card ul { margin: 0; padding-left: 18px; }
+.ia-ac { display: flex; justify-content: flex-end; gap: 6px; }
+.ia-st { font-size: 12px; color: var(--ink2); }
+.ia-in { display: flex; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.ia-in textarea { flex: 1; resize: none; font: inherit; font-size: 13.5px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line2); background: var(--bg2); color: var(--ink); }

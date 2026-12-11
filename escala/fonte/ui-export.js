@@ -57,7 +57,7 @@ function dadosMes(cod, mes, modo) {
   }
   return { cod, un, mes, titulo: nomeMes(mes), dias, semanas, pessoas: lista, feriados, modo };
 }
-const notaModo = D => D.modo === 'sim' ? 'SIMULAÇÃO — não é a escala oficial. ' + (D.nota || '') + ' ' : D.modo === 'atual' ? 'Inclui rascunhos ainda não publicados. ' : 'Somente versões publicadas. ';
+const notaModo = D => D.modo === 'sim' ? 'RASCUNHO — não é a escala oficial. ' /* ADAPTADO */ + (D.nota || '') + ' ' : D.modo === 'atual' ? 'Inclui RASCUNHOS ainda não publicados. ' : 'Somente versões publicadas. ';
 const celTxt = (c, curto) => !c ? '' : c.t === 'T' ? `${C.hhmm(c.e)}–${C.hhmm(c.s)}\n${c.i == null ? 'sem intervalo' : curto ? 'int ' + C.hhmm(c.i) : 'int ' + C.hhmm(c.i) + '–' + C.hhmm(c.iF)}` : c.t === 'F' ? 'FOLGA' : String(c.motivo || 'Ausente').toUpperCase();
 const presentesDia = (D, data) => D.pessoas.filter(p => p.cel[data] && p.cel[data].t === 'T').length;
 const resumoSemanas = D => D.semanas.map(s => `${C.fmtData(s.dias[0]).slice(0, 5)} a ${C.fmtData(s.dias[s.dias.length - 1]).slice(0, 5)}: ${s.sit}`).join('  |  ');

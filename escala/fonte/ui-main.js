@@ -15,7 +15,7 @@ function render() {
   nav.innerHTML = `<div class="menu">${MENU.map(([t, cls, itens]) => !t
       ? itens.map(k => `<a class="mi ${k === r ? 'on' : ''}" href="#${k}">${ROTAS[k][0]}</a>`).join('')
       : `<div class="dd ${cls} ${gAtual && gAtual[0] === t ? 'on' : ''}"><button class="mi" aria-haspopup="true">${t} <span class="car">▾</span></button><div class="ddm">${itens.map(k => `<a class="${k === r ? 'on' : ''}" href="#${k}">${ROTAS[k][0]}</a>`).join('')}</div></div>`).join('')}</div>
-    <div class="topo-dir">${lista('unidades').length ? `<select id="g-un" aria-label="Loja"><option value="rede" ${UI.un === 'rede' ? 'selected' : ''}>Todas as lojas</option>${unidadesOrd().map(u => `<option value="${esc(u.cod)}" ${u.cod === UI.un ? 'selected' : ''}>${esc(u.cod)} · ${esc(u.nome)}</option>`).join('')}</select>` : ''}</div>`;
+    <div class="topo-dir"><button class="mi" id="g-ia" title="Assistente de IA">✦ Assistente</button>${lista('unidades').length ? `<select id="g-un" aria-label="Loja"><option value="rede" ${UI.un === 'rede' ? 'selected' : ''}>Todas as lojas</option>${unidadesOrd().map(u => `<option value="${esc(u.cod)}" ${u.cod === UI.un ? 'selected' : ''}>${esc(u.cod)} · ${esc(u.nome)}</option>`).join('')}</select>` : ''}</div>`;
   const gu = $('#g-un'); if (gu) gu.onchange = async () => { if (UI.ws && (UI.ws.tSalvar || UI.ws.salvando)) await salvarRascunhos(UI.ws); UI.un = gu.value; lsSet('un', UI.un); UI.esc = null; UI.sim = null; render(); };
   const main = $('#main'), y = window.scrollY;
   let aviso = '';
