@@ -11,7 +11,7 @@ function vUnidades(el) {
   /* ADAPTADO: unidades em cartões; ações (editar, regras de folga, domingos) no cartão */
   const us = unidadesOrd(), cols = lista('colaboradores');
   const hh = t => esc(String(t).replace(/^0/, '').replace(/:00$/, 'h').replace(':', 'h'));
-  const ch = (rot, f) => { return f && f.aberto !== false && f.abre ? `<span class="hr"><i>${rot}</i>${hh(f.abre)}–${hh(f.fecha)}</span>` : `<span class="hr fechado"><i>${rot}</i>fechada</span>`; };
+  const ch = (rot, f) => `<span><i>${rot}</i> ${f && f.aberto !== false && f.abre ? hh(f.abre) + '–' + hh(f.fecha) : 'fechada'}</span>`;
   el.innerHTML = `<div class="pg-h"><div><h1>Unidades</h1><div class="sub">${us.length} unidades · horários, coberturas mínimas e regras de cada loja</div></div>
     <div class="acoes"><button class="pri" id="nova">+ Nova unidade</button></div></div>
   <div class="cartoes">${us.map(u => { const fn = u.funcionamento || {}, n = cols.filter(c => c.unidade === u.cod && c.situacao !== 'inativo').length, inc = [!u.municipio ? 'município' : '', u.funcionamentoFonte ? 'horário a confirmar' : ''].filter(Boolean);

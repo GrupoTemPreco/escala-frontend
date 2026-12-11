@@ -5,41 +5,50 @@ const estimativaBanner = un => { const p = un.parametros || {}; if (!(+p.tmaBalc
 
 /* ---------------- PAINEL ---------------- */
 function vPainel(el) {
-  /* ADAPTADO: painel enxuto — 4 números e a situação de cada loja na semana; clique abre o simulador da loja */
-  const us = unidadesOrd().filter(u => u.ativa !== false), cols = lista('colaboradores').filter(c => c.situacao !== 'inativo');
+  const us = unidadesOrd().filter(u => u.ativa !== false), cols = lista('colaboradores').filter(c => c.situacao !== 'inativo'), L = lotes();
   const alvo0 = unAtual(), rede = UI.un === 'rede' || !alvo0, alvo = rede ? null : alvo0;
+  const fat = cod => L.filter(l => l.unidade === cod).reduce((s, l) => s + l.linhas.reduce((a, x) => a + x[2], 0), 0);
+  const cup = cod => L.filter(l => l.unidade === cod).reduce((s, l) => s + l.linhas.reduce((a, x) => a + x[3], 0), 0);
+  const per = [...new Set(L.map(l => l.periodo))].sort();
   const sel = rede ? us : us.filter(u => u.cod === alvo);
-  const linhas = [], alertas = [];
+  const fT = sel.reduce((s, u) => s + fat(u.cod), 0), cT = sel.reduce((s, u) => s + cup(u.cod), 0);
+  const nCol = cols.filter(c => rede || c.unidade === alvo), demo = nCol.filter(c => c.demonstrativo).length;
+  // viabilidade e alertas por unidade (semana selecionada)
+  const linhasV = [], alertas = [];
   for (const u of sel) {
     const ctx = contexto(u.cod, UI.semana); if (!ctx) continue;
-    const v = C.viabilidade(ctx), key = u.cod + '_' + UI.semana, e = escVigente(key), sit = escSituacao(key);
-    let bloq = null;
-    if (e) { const rel = C.relatorio(ctx, C.estadoDeEscala(ctx, e.itens)); bloq = rel.resumo.bloqueios; rel.alertas.filter(a => a.nivel === 'bloqueio').slice(0, 3).forEach(a => alertas.push({ u, a })); }
-    linhas.push({ u, v, n: ctx.pessoas.length, sit, bloq, saldo: v.horasDisponiveis - v.horasDesejaveis });
+    const v = C.viabilidade(ctx); linhasV.push({ u, v, n: ctx.pessoas.length });
+    const e = escVigente(u.cod + '_' + UI.semana);
+    if (e) { const rel = C.relatorio(ctx, C.estadoDeEscala(ctx, e.itens)); rel.alertas.filter(a => a.nivel === 'bloqueio').slice(0, rede ? 3 : 12).forEach(a => alertas.push({ u, a })); }
   }
-  const aCompletar = c => c.competenciasSugeridas || !c.sexo || !c.admissao;
-  const nCol = cols.filter(c => rede || c.unidade === alvo), nComp = nCol.filter(c => aCompletar(c)).length;
-  const nPub = linhas.filter(l => l.sit.pub).length, nBloq = linhas.reduce((a, l) => a + (l.bloq || 0), 0), saldo = linhas.reduce((a, l) => a + l.saldo, 0);
-  const chipSit = sit => sit.pub && !sit.rasc ? `<span class="chip ok">publicada v${sit.pub.versao}${sit.pub.status === 'publicada com pendências' ? ' · pendências' : ''}</span>` : sit.pub ? `<span class="chip ok">v${sit.pub.versao}</span> <span class="chip demo">+ rascunho</span>` : sit.rasc ? '<span class="chip demo">rascunho</span>' : '<span class="chip">sem escala</span>';
-  el.innerHTML = `<div class="pg-h"><div><h1>Painel</h1><div class="sub">${rede ? 'Todas as lojas' : esc(alvo + ' · ' + S.unidades[alvo].nome)} · semana de ${C.fmtData(UI.semana)} a ${C.fmtData(C.addDays(UI.semana, 6))}</div></div>
-    <div class="acoes semana-ctl"><button class="icone" id="s-ant" aria-label="Semana anterior">‹</button><input type="date" id="f-sem" value="${UI.semana}" aria-label="Semana"><button class="icone" id="s-prx" aria-label="Próxima semana">›</button></div></div>
-  <div class="kpis k4">
-    <div class="kpi" style="--lc:var(--green)"><b>${nPub}/${linhas.length}</b><span>lojas com escala publicada</span></div>
-    <div class="kpi" style="--lc:var(--red)"><b>${num(nBloq)}</b><span>bloqueios nas escalas da semana</span></div>
-    <div class="kpi" style="--lc:var(--blue)"><b>${num(nCol.length)}</b><span>colaboradores ativos${nComp ? ` · <a href="#colaboradores" id="ir-comp">${nComp} a completar</a>` : ''}</span></div>
-    <div class="kpi" style="--lc:var(--amber)"><b style="color:${saldo < 0 ? 'var(--red)' : 'inherit'}">${saldo > 0 ? '+' : ''}${num(saldo)} h</b><span>saldo de horas (disponível − necessário)</span></div>
+  const crit = []; for (const u of sel) { const pf = perfil(u.cod); if (!pf) continue; for (const t of ['util', 'dom']) { const arr = pf[t]; const h = arr.indexOf(Math.max(...arr)); if (arr[h] > 0) crit.push({ u, t, h, v: arr[h] }); } }
+  crit.sort((a, b) => b.v - a.v);
+  const escSemana = sel.filter(u => escVigente(u.cod + '_' + UI.semana));
+  el.innerHTML = `<div class="top"><div><h1>Painel gerencial</h1><div class="sub">${rede ? 'Rede' : 'Unidade ' + esc(alvo) + ' — ' + esc(S.unidades[alvo].nome)} · semana de ${C.fmtData(UI.semana)} · vendas de ${per.map(p => esc(p)).join(', ') || '—'}</div></div>
+  <div class="bar">${selUnidade('f-un', true)}<input type="date" id="f-sem" value="${UI.semana}" aria-label="Semana"></div></div>
+  ${demo ? `<div class="banner">${demo} dos ${nCol.length} colaboradores contados aqui são registros demonstrativos. Indicadores de pessoal e cobertura valem como teste do sistema, não como retrato real.</div>` : ''}
+  <div class="kpis">
+    <div class="kpi" style="--lc:var(--red)"><b>${us.length}</b><span>unidades ativas</span></div>
+    <div class="kpi" style="--lc:var(--red)"><b>${nCol.length}</b><span>colaboradores ativos cadastrados${rede ? '' : ' na unidade'}</span></div>
+    <div class="kpi" style="--lc:var(--blue)"><b>${brl(fT)}</b><span>faturamento (${per.join(', ')})</span></div>
+    <div class="kpi" style="--lc:var(--blue)"><b>${num(cT)}</b><span>cupons fiscais · ticket ${brl(cT ? fT / cT : 0)}</span></div>
+    <div class="kpi" style="--lc:var(--green)"><b>${num(linhasV.reduce((s, x) => s + x.v.horasDesejaveis, 0))} h</b><span>necessidade estimada na semana</span></div>
+    <div class="kpi" style="--lc:var(--green)"><b>${num(linhasV.reduce((s, x) => s + x.v.horasDisponiveis, 0))} h</b><span>horas disponíveis do quadro cadastrado</span></div>
+    <div class="kpi" style="--lc:var(--amber)"><b>${escSemana.length}/${sel.length}</b><span>unidades com escala nesta semana</span></div>
   </div>
-  <div class="card tabela"><div class="card-h"><h3>Situação por loja</h3><span class="muted">clique na loja para abrir o simulador</span></div>
-  <div class="scroll"><table class="lista"><thead><tr><th>Loja</th><th>Escala da semana</th><th class="n">Bloqueios</th><th class="n">Pessoas</th><th class="n">Necessário</th><th class="n">Disponível</th><th class="n">Saldo</th></tr></thead><tbody>
-  ${linhas.map(l => `<tr class="clicavel" data-abrir-un="${esc(l.u.cod)}"><td><b class="cod">${esc(l.u.cod)}</b> ${esc(l.u.nome)}</td><td>${chipSit(l.sit)}</td><td class="n">${l.bloq == null ? '<span class="muted">—</span>' : l.bloq ? `<b style="color:var(--red)">${l.bloq}</b>` : '<span style="color:var(--green)">0</span>'}</td><td class="n">${l.n}</td><td class="n">${num(l.v.horasDesejaveis)} h</td><td class="n">${num(l.v.horasDisponiveis)} h</td><td class="n" style="color:${l.saldo < 0 ? 'var(--red)' : 'var(--green)'}"><b>${l.saldo > 0 ? '+' : ''}${num(l.saldo)} h</b></td></tr>`).join('')}
-  </tbody></table></div></div>
-  <details class="secao"><summary>Principais bloqueios da semana (${alertas.length})</summary>${alertas.length ? `<ul class="al">${alertas.map(({ u, a }) => `<li class="${a.nivel}"><b>${esc(u.cod)}</b> · ${esc(a.msg)}</li>`).join('')}</ul>` : '<div class="empty">Nenhuma escala com bloqueios nesta semana.</div>'}</details>
-  <p class="nota">Necessário = coberturas mínimas + demanda estimada pelas vendas por hora. Disponível = colaboradores ativos × jornada semanal.</p>`;
-  const muda = d => { UI.semana = C.monday(d); lsSet('semana', UI.semana); render(); };
-  $('#f-sem', el).onchange = e => { if (e.target.value) muda(e.target.value); };
-  $('#s-ant', el).onclick = () => muda(C.addDays(UI.semana, -7)); $('#s-prx', el).onclick = () => muda(C.addDays(UI.semana, 7));
-  $$('[data-abrir-un]', el).forEach(tr => tr.onclick = () => { UI.un = tr.dataset.abrirUn; lsSet('un', UI.un); UI.per = { tipo: 'semana', ini: UI.semana, n: 4, mes: UI.semana.slice(0, 7) }; lsSet('per', UI.per); location.hash = 'escalas'; });
-  const ic = $('#ir-comp', el); if (ic) ic.onclick = () => { UI.fcol = { un: rede ? 'rede' : alvo, cargo: '', sit: 'ativo', q: '', comp: '1' }; };
+  <div class="cols">
+    <div class="card"><h3 style="margin-top:0">Faturamento por unidade</h3>${hbars(us.map(u => ({ l: u.cod + ' ' + u.nome, v: fat(u.cod), c: !rede && u.cod === alvo ? 'var(--red)' : '' })), { fmt: brl })}</div>
+    <div class="card"><h3 style="margin-top:0">Colaboradores por unidade</h3><div class="legend"><span><i style="background:var(--blue)"></i>cadastrados ativos</span><span><i style="background:var(--ink2);opacity:.45"></i>na planilha de dez/26</span></div>
+      ${us.map(u => hbars([{ l: u.cod + ' ' + u.nome, v: cols.filter(c => c.unidade === u.cod).length }, { l: '', v: +u.qtdPlanilha || 0, g: true }], { max: Math.max(12, ...us.map(x => +x.qtdPlanilha || 0)) })).join('')}</div>
+  </div>
+  <h2>Cobertura e dimensionamento — semana de ${C.fmtData(UI.semana)}</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Unidade</th><th class="n">Colaboradores</th><th class="n">Horas mínimas</th><th class="n">Necessidade estimada (h)</th><th class="n">Horas disponíveis</th><th class="n">Saldo (h)</th><th>Escala</th></tr></thead><tbody>
+  ${linhasV.map(({ u, v, n }) => { const sd = v.horasDisponiveis - v.horasDesejaveis, sit = escSituacao(u.cod + '_' + UI.semana); return `<tr><td>${esc(u.cod)} ${esc(u.nome)}</td><td class="n">${n}</td><td class="n">${num(v.horasIndispensaveis)}</td><td class="n">${num(v.horasDesejaveis)}</td><td class="n">${num(v.horasDisponiveis)}</td><td class="n" style="color:${sd < 0 ? 'var(--red)' : 'var(--green)'}"><b>${sd > 0 ? '+' : ''}${num(sd)}</b></td><td>${sit.txt ? `<span class="chip ${sit.ok ? 'ok' : 'demo'}">${esc(sit.txt)}</span>` : '<span class="chip">sem escala</span>'}</td></tr>`; }).join('')}</tbody></table></div>
+  <p class="muted">Horas mínimas = coberturas indispensáveis cadastradas. Necessidade estimada inclui a demanda por cupons. Horas disponíveis = colaboradores ativos × jornada semanal. Funções sem nenhum colaborador apto ficam fora da soma e aparecem como alerta.</p>
+  <div class="cols"><div class="card"><h3 style="margin-top:0">Horários críticos (maior movimento, dia mais cheio)</h3><table><thead><tr><th>Unidade</th><th>Dia</th><th>Hora</th><th class="n">Cupons/h</th></tr></thead><tbody>${crit.slice(0, 10).map(c => `<tr><td>${esc(c.u.cod)} ${esc(c.u.nome)}</td><td>${C.TIPOS_DIA[c.t]}</td><td>${c.h}h–${c.h + 1}h</td><td class="n">${num(c.v)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="card"><h3 style="margin-top:0">Alertas de escala</h3>${alertas.length ? `<ul class="al">${alertas.map(({ u, a }) => `<li class="${a.nivel}"><b>${esc(u.cod)}</b> · ${esc(a.msg)}</li>`).join('')}</ul>` : `<div class="empty">Nenhuma escala salva com bloqueios nesta semana.${escSemana.length ? '' : ' Ainda não há escala salva para a semana.'}</div>`}</div></div>`;
+  ligarUnidade(el, true);
+  $('#f-sem', el).onchange = e => { if (e.target.value) { UI.semana = C.monday(e.target.value); lsSet('semana', UI.semana); render(); } };
 }
 
 /* ---------------- ANÁLISE DE VENDAS ---------------- */
@@ -186,27 +195,23 @@ function vDimensionamento(el) {
   }
   const pessoas42 = h => h / ((ctx.pessoas[0] ? ctx.pessoas[0].jor.diariaMin * ctx.pessoas[0].jor.diasTrab : 2520) / 60);
   const semQual = fs.filter(f => !ctx.qualif[f.id] && ctx.dias.some(d => d.slots.some(s => s.f[f.id] && s.f[f.id].ind > 0)));
-  /* ADAPTADO: três abas (Resumo, Necessidade por faixa, Necessidade × escala) no lugar de uma página longa */
-  const ABA = UI.dimAba || 'resumo', AB = [['resumo', 'Resumo'], ['faixa', 'Necessidade por faixa'], ['escala', 'Necessidade × escala']];
-  el.innerHTML = `<div class="pg-h"><div><h1>Dimensionamento</h1><div class="sub">${esc(cod + ' · ' + un.nome)} · semana de ${C.fmtData(UI.semana)} · a partir dos cupons e das coberturas mínimas</div></div><div class="acoes"><span class="semana-ctl"><input type="date" id="f-sem" value="${UI.semana}" aria-label="Semana"></span></div></div>
-  <div class="abas" style="margin-bottom:12px;border-bottom:1px solid var(--line);padding-bottom:6px">${AB.map(([k, t]) => `<button data-aba="${k}" class="${ABA === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-  ${ABA !== 'resumo' ? '' : `
+  el.innerHTML = `<div class="top"><div><h1>Dimensionamento de equipes</h1><div class="sub">${esc(cod + ' — ' + un.nome)} · necessidade por faixa e função, a partir dos cupons e das coberturas mínimas</div></div><div class="bar">${selUnidade()}<input type="date" id="f-sem" value="${UI.semana}" aria-label="Semana"></div></div>
   ${estimativaBanner(un)}
   ${semQual.length ? `<div class="banner red">Sem nenhum colaborador apto: ${semQual.map(f => esc(f.nome)).join(', ')}. Essas funções têm cobertura mínima obrigatória e ficam descobertas até que alguém com a competência seja cadastrado.</div>` : ''}
-  <div class="kpis k4"><div class="kpi" style="--lc:var(--red)"><b>${num(v.horasIndispensaveis)} h</b><span>mínimos indispensáveis na semana</span></div><div class="kpi"><b>${num(v.horasDesejaveis)} h</b><span>necessidade estimada na semana</span></div>
+  <div class="kpis"><div class="kpi" style="--lc:var(--red)"><b>${num(v.horasIndispensaveis)} h</b><span>mínimos indispensáveis na semana</span></div><div class="kpi"><b>${num(v.horasDesejaveis)} h</b><span>necessidade estimada na semana</span></div>
   <div class="kpi" style="--lc:var(--green)"><b>${num(v.horasDisponiveis)} h</b><span>disponíveis: ${ctx.pessoas.length} pessoas ativas</span></div>
   <div class="kpi" style="--lc:var(--amber)"><b>${v.horasDisponiveis >= v.horasDesejaveis ? 'Suficiente' : num(pessoas42(v.horasDesejaveis - v.horasDisponiveis), 1) + ' pessoas'}</b><span>${v.horasDisponiveis >= v.horasDesejaveis ? 'o quadro cobre a necessidade em horas' : 'faltam, em jornada completa, para cobrir toda a necessidade estimada'}</span></div></div>
   <div class="banner blue"><b>É possível implementar 5x2 com o quadro atual?</b> ${v.horasDisponiveis < v.horasIndispensaveis ? 'Não: as horas disponíveis não cobrem nem os mínimos indispensáveis.' : v.horasDisponiveis < v.horasDesejaveis ? `Em horas, o quadro cobre os mínimos, mas não toda a demanda estimada (faltam ${num(v.horasDesejaveis - v.horasDisponiveis)} h por semana). A escala gerada mostrará onde a falta se concentra.` : 'Em horas, sim. A viabilidade final depende da distribuição por função e horário, que o gerador verifica.'} O resultado depende dos tempos de atendimento, ainda estimados.</div>
-  `}${ABA !== 'faixa' ? '' : `<h2 style="margin-top:0">Necessidade por faixa horária</h2><div class="tabs">${Object.entries(C.TIPOS_DIA).map(([k, t]) => `<button data-t="${k}" class="${k === UI.tdim ? 'on' : ''}">${t}${pf && pf.dias[k] ? ` (${pf.dias[k]} dias)` : k === 'feriado' && pf && pf.feriadoFonte ? ' (usa domingo)' : ''}</button>`).join('')}</div>
+  <h2>Necessidade por faixa horária</h2><div class="tabs">${Object.entries(C.TIPOS_DIA).map(([k, t]) => `<button data-t="${k}" class="${k === UI.tdim ? 'on' : ''}">${t}${pf && pf.dias[k] ? ` (${pf.dias[k]} dias)` : k === 'feriado' && pf && pf.feriadoFonte ? ' (usa domingo)' : ''}</button>`).join('')}</div>
   ${nec.aberto ? `<p class="muted">Cada célula mostra a necessidade estimada; entre parênteses, o mínimo indispensável quando houver.</p>${heat(['Cupons/hora (dia mais cheio)', ...fsUsadas.map(f => f.nome), 'Total de pessoas'], hrs.map(h => h + 'h'), (i, j) => {
     const h = hrs[j]; if (i === 0) return Math.round((pf && pf[UI.tdim] ? pf[UI.tdim][h] : 0));
     if (i === fsUsadas.length + 1) return fsUsadas.reduce((s, f) => s + (ctx.qualif[f.id] ? porHora(f.id, h, 'des') : 0), 0);
     const f = fsUsadas[i - 1]; return porHora(f.id, h, 'des'); }, { fmt: v => String(v) })}` : '<div class="empty">A unidade não funciona neste tipo de dia.</div>'}
-  `}${ABA !== 'escala' ? '' : `<h2 style="margin-top:0">Necessidade × escala da semana de ${C.fmtData(UI.semana)}</h2>
+  <h2>Necessidade × escala da semana de ${C.fmtData(UI.semana)}</h2>
   ${itens ? cobertura + `<div class="cols"><div class="card"><h3 style="margin-top:0">Horários descobertos ou insuficientes</h3>${descobertos.length ? `<ul class="al">${descobertos.map(a => `<li class="${a.nivel}">${esc(a.msg)}</li>`).join('')}</ul>` : '<div class="empty">Nenhum.</div>'}</div>
   <div class="card"><h3 style="margin-top:0">Possibilidades de redistribuição</h3>${sugest.length ? `<ul class="al">${sugest.map(s => `<li class="info">${esc(s)}</li>`).join('')}</ul>` : '<div class="empty">Nenhuma combinação de sobra e falta no mesmo dia.</div>'}</div></div>`
-    : `<div class="empty">Ainda não há escala para esta semana. <a href="#escalas">Gerar em Gestão de escalas</a></div>`}`}`;
-  $$('[data-aba]', el).forEach(b => b.onclick = () => { UI.dimAba = b.dataset.aba; render(); });
+    : `<div class="empty">Ainda não há escala para esta semana. <a href="#escalas">Gerar em Gestão de escalas</a></div>`}`;
+  ligarUnidade(el);
   $('#f-sem', el).onchange = e => { if (e.target.value) { UI.semana = C.monday(e.target.value); lsSet('semana', UI.semana); UI.esc = null; render(); } };
   $$('[data-t]', el).forEach(b => b.onclick = () => { UI.tdim = b.dataset.t; render(); });
 }

@@ -106,18 +106,16 @@ async function baixar(nome, conteudo) {
 }
 function vRelatorios(el) {
   const cod = unAtual(), un = S.unidades[cod], key = cod + '_' + UI.semana, e = escVigente(key), sit = escSituacao(key);
-  const it = (id, tit, desc, extra = '') => `<div class="rel-it"><div><b>${tit}</b><small>${desc}</small></div><button class="sm" id="${id}" ${extra}>Baixar</button></div>`;
-  el.innerHTML = `<div class="pg-h"><div><h1>Relatórios</h1><div class="sub">${esc(cod + ' · ' + (un || {}).nome)} · semana de ${C.fmtData(UI.semana)} · CSV abre direto no Excel</div></div>
-    <div class="acoes"><span class="semana-ctl"><input type="date" id="f-sem" value="${UI.semana}" aria-label="Semana"></span></div></div>
-  <div class="rel-grupo"><h3>Escala</h3>
-    ${it('rM', 'Escala do mês (PDF ou Excel)', 'Uma loja ou todas num só arquivo, para enviar aos gestores. Traz as versões publicadas.')}
-    ${it('r1', 'Escala da semana (CSV)', e ? 'Situação: ' + esc(sit.txt) + (sit.pub ? ' · versão publicada' : ' · rascunho') : 'Sem escala salva nesta semana.', !e ? 'disabled' : '')}
-    ${it('r3', 'Escalas consolidadas da rede (CSV)', 'Todas as lojas com escala nesta semana.')}</div>
-  <div class="rel-grupo"><h3>Cobertura e vendas</h3>
-    ${it('r2', 'Cobertura por meia hora (CSV)', 'Necessidade, escalados e faltas por função.', !e ? 'disabled' : '')}
-    ${it('r5', 'Vendas por hora (CSV)', 'Cupons e faturamento por dia e hora da loja.')}</div>
-  <div class="rel-grupo"><h3>Cadastro</h3>
-    ${it('r4', 'Colaboradores (CSV)', 'Todas as lojas, com competências e jornada.')}</div>`;
+  el.innerHTML = `<div class="top"><div><h1>Relatórios gerenciais</h1><div class="sub">Escala do mês em PDF ou Excel e relatórios em CSV (abrem direto no Excel).</div></div><div class="bar">${selUnidade()}<input type="date" id="f-sem" value="${UI.semana}" aria-label="Semana"></div></div>
+  <div class="card" style="margin-bottom:14px;border-color:var(--blue)"><h3 style="margin-top:0">Escala do mês inteiro — PDF ou Excel</h3><p class="muted">Para visualizar e enviar aos gestores. Uma unidade ou todas as unidades num só arquivo. Por padrão traz só as versões publicadas.</p><button class="pri" id="rM">Baixar escala do mês</button></div>
+  <div class="cols">
+  <div class="card"><h3 style="margin-top:0">Escala da semana — unidade ${esc(cod)}</h3><p class="muted">${e ? 'Situação: ' + esc(sit.txt) + (sit.pub ? ' — o arquivo traz a versão publicada' : ' — o arquivo traz o rascunho') : 'Sem escala salva nesta semana.'}</p><button class="pri" id="r1" ${!e ? 'disabled' : ''}>Baixar escala (CSV)</button></div>
+  <div class="card"><h3 style="margin-top:0">Cobertura por meia hora — unidade ${esc(cod)}</h3><p class="muted">Necessidade, escalados e faltas por função.</p><button id="r2" ${!e ? 'disabled' : ''}>Baixar cobertura (CSV)</button></div>
+  <div class="card"><h3 style="margin-top:0">Escalas consolidadas da rede</h3><p class="muted">Todas as unidades com escala na semana de ${C.fmtData(UI.semana)}.</p><button id="r3">Baixar consolidado (CSV)</button></div>
+  <div class="card"><h3 style="margin-top:0">Colaboradores</h3><p class="muted">Cadastro de todas as unidades, com competências e jornada.</p><button id="r4">Baixar colaboradores (CSV)</button></div>
+  <div class="card"><h3 style="margin-top:0">Vendas por hora</h3><p class="muted">Cupons e faturamento por dia e hora da unidade ${esc(cod)}.</p><button id="r5">Baixar vendas (CSV)</button></div>
+  </div>`;
+  ligarUnidade(el);
   $('#rM', el).onclick = () => exportarMes(cod);
   $('#f-sem', el).onchange = ev => { if (ev.target.value) { UI.semana = C.monday(ev.target.value); lsSet('semana', UI.semana); render(); } };
   const linhasEscala = (c, esc0) => { const ctx = contexto(c, UI.semana), est = C.estadoDeEscala(ctx, esc0.itens); return ordemIdx(ctx).map(pi => { const p = ctx.pessoas[pi]; return [c, p.nome, nomeCargo((S.colaboradores[p.id] || {}).cargo), ...est[pi].map(x => x.t === 'T' ? `${C.hhmm(x.e)}-${C.hhmm(C.fimTurno(x, p.jor))} (${x.i == null || !C.ivDur(x, p.jor) ? 'sem intervalo' : 'int ' + C.hhmm(x.i) + '-' + C.hhmm(x.i + C.ivDur(x, p.jor))})` : x.t === 'A' ? 'Ausente: ' + (x.motivo || '') : 'Folga'), C.hhmm(est[pi].reduce((t, x) => t + (x.t === 'T' ? C.minTrab(x, p.jor) : 0), 0))]; }); };

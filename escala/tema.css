@@ -171,13 +171,11 @@ details.secao > :last-child { margin-bottom: 14px; }
 .c-top { display: flex; align-items: flex-start; gap: 10px; }
 .cod-g { flex: none; font-size: 13px; padding: 6px 8px; border-radius: 8px; background: var(--bg3); border: 1px solid var(--line2); }
 .c-nome { flex: 1; min-width: 0; display: grid; }
-.c-nome b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-nome b { line-height: 1.3; }
 .c-nome small { color: var(--ink2); font-size: 12px; }
 .c-top .dd .ddm { min-width: 200px; }
-.hrs { display: flex; gap: 6px; flex-wrap: wrap; }
-.hr { font-size: 12px; padding: 3px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-.hr i { font-style: normal; color: var(--ink2); margin-right: 4px; }
-.hr.fechado { color: var(--ink2); }
+.hrs { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.hrs i { font-style: normal; color: var(--ink2); }
 .c-pe { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); }
 .c-pe > span:first-child { margin-right: auto; }
 .c-pe b { color: var(--ink); }
@@ -186,10 +184,8 @@ details.secao > :last-child { margin-bottom: 14px; }
 .semana-ctl button { min-height: 32px; }
 table.lista .chip { margin: 1px 3px 1px 0; }
 .pessoa > div { line-height: 1.35; }
-.hrs { flex-wrap: nowrap; }
 td.acoes-linha button { min-height: 28px; height: 28px; padding: 0 8px; }
 table.lista td { padding-top: 6px; padding-bottom: 6px; }
-.fig { max-width: 1040px; }
 .kpi b small { font-size: 13px; font-weight: 500; color: var(--ink2); }
 .rel-grupo { border: 1px solid var(--line); border-radius: var(--raio); background: var(--bg2); margin-bottom: 12px; max-width: 860px; }
 .rel-grupo h3 { margin: 0; padding: 10px 14px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink2); border-bottom: 1px solid var(--line); }
@@ -241,3 +237,14 @@ details.secao summary select { width: auto; min-height: 28px; padding: 2px 6px; 
 .ia-st { font-size: 12px; color: var(--ink2); }
 .ia-in { display: flex; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .ia-in textarea { flex: 1; resize: none; font: inherit; font-size: 13.5px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line2); background: var(--bg2); color: var(--ink); }
+
+/* seletor de loja no topo */
+#g-ia { white-space: nowrap; }
+.loja-bt { min-width: 220px; justify-content: space-between; text-align: left; background: var(--bg3); border-color: var(--line2) !important; color: var(--ink) !important; padding: 4px 12px; }
+.loja-bt > span:first-child { display: grid; line-height: 1.2; }
+.loja-bt b { font-size: 14px; }
+.loja-bt small, .loja-m small { font-size: 11.5px; color: var(--ink2); font-weight: 400; }
+.loja-m { width: 280px; max-height: 70vh; overflow: auto; }
+.loja-m button { display: grid; gap: 1px; line-height: 1.25; }
+.loja-m button.on { background: light-dark(#eff6ff, rgba(59, 130, 246, .12)); }
+.loja-m button.on b { color: var(--azul); }

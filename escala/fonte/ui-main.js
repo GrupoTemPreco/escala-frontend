@@ -15,8 +15,12 @@ function render() {
   nav.innerHTML = `<div class="menu">${MENU.map(([t, cls, itens]) => !t
       ? itens.map(k => `<a class="mi ${k === r ? 'on' : ''}" href="#${k}">${ROTAS[k][0]}</a>`).join('')
       : `<div class="dd ${cls} ${gAtual && gAtual[0] === t ? 'on' : ''}"><button class="mi" aria-haspopup="true">${t} <span class="car">▾</span></button><div class="ddm">${itens.map(k => `<a class="${k === r ? 'on' : ''}" href="#${k}">${ROTAS[k][0]}</a>`).join('')}</div></div>`).join('')}</div>
-    <div class="topo-dir"><button class="mi" id="g-ia" title="Assistente de IA">✦ Assistente</button>${lista('unidades').length ? `<select id="g-un" aria-label="Loja"><option value="rede" ${UI.un === 'rede' ? 'selected' : ''}>Todas as lojas</option>${unidadesOrd().map(u => `<option value="${esc(u.cod)}" ${u.cod === UI.un ? 'selected' : ''}>${esc(u.cod)} · ${esc(u.nome)}</option>`).join('')}</select>` : ''}</div>`;
-  const gu = $('#g-un'); if (gu) gu.onchange = async () => { if (UI.ws && (UI.ws.tSalvar || UI.ws.salvando)) await salvarRascunhos(UI.ws); UI.un = gu.value; lsSet('un', UI.un); UI.esc = null; UI.sim = null; render(); };
+    <div class="topo-dir"><button class="mi" id="g-ia" title="Assistente de IA">✦ Assistente</button>${lista('unidades').length ? (() => { /* ADAPTADO: seletor de loja no estilo dos menus — "Loja 02" grande e o nome pequeno */
+      const rot = cod => /^\d+$/.test(cod) ? 'Loja ' + cod : cod, at = UI.un === 'rede' ? null : S.unidades[UI.un];
+      const item = (cod, t, sub) => `<button data-gun="${esc(cod)}" class="${cod === UI.un ? 'on' : ''}"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+      return `<div class="dd loja-dd"><button class="mi loja-bt" aria-label="Escolher loja"><span><b>${esc(at ? rot(at.cod) : 'Todas as lojas')}</b><small>${esc(at ? at.nome : 'rede inteira')}</small></span><span class="car">▾</span></button>
+      <div class="ddm dir loja-m">${item('rede', 'Todas as lojas', 'rede inteira')}<hr>${unidadesOrd().filter(u => u.ativa !== false || u.cod === UI.un).map(u => item(u.cod, rot(u.cod), u.nome)).join('')}</div></div>`; })() : ''}</div>`;
+  $$('[data-gun]').forEach(b => b.onclick = async () => { b.closest('.dd').classList.remove('aberto'); if (UI.ws && (UI.ws.tSalvar || UI.ws.salvando)) await salvarRascunhos(UI.ws); UI.un = b.dataset.gun; lsSet('un', UI.un); UI.esc = null; UI.sim = null; render(); });
   const main = $('#main'), y = window.scrollY;
   let aviso = '';
   if (S.estado === 'carregando') aviso = '<div class="banner blue">Carregando dados…</div>';
