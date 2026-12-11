@@ -85,12 +85,24 @@ function vVendas(el) {
   ${pf ? `<h2>Curva por tipo de dia — dia mais cheio (percentil ${esc((un.parametros || {}).percentil || 80)})</h2>${linhasSVG(['util', 'sab', 'dom'].map(t => ({ n: C.TIPOS_DIA[t] + ` (${pf.dias[t]} dias)`, c: COR_TIPO[t], v: horasV.map(h => pf[t][h]) })), horasV.map(h => h + 'h'), { fmtY: v => num(v) })}` : ''}
   <div class="cols"><div class="card"><h3 style="margin-top:0">Horários de maior movimento</h3><table><thead><tr><th>Hora</th><th class="n">Cupons</th><th class="n">Média/dia</th><th class="n">Faturamento</th><th class="n">Ticket</th></tr></thead><tbody>${top.slice(0, 5).map(x => `<tr><td>${x.h}h–${x.h + 1}h</td><td class="n">${num(x.q)}</td><td class="n">${num(x.q / datas.length, 1)}</td><td class="n">${brl(x.v)}</td><td class="n">${brl(x.v / x.q)}</td></tr>`).join('')}</tbody></table></div>
   <div class="card"><h3 style="margin-top:0">Horários de menor movimento (loja aberta)</h3><table><thead><tr><th>Hora</th><th class="n">Cupons</th><th class="n">Média/dia</th><th class="n">Faturamento</th><th class="n">Ticket</th></tr></thead><tbody>${top.filter(x => horasV.includes(x.h)).slice(-5).reverse().map(x => `<tr><td>${x.h}h–${x.h + 1}h</td><td class="n">${num(x.q)}</td><td class="n">${num(x.q / datas.length, 1)}</td><td class="n">${brl(x.v)}</td><td class="n">${brl(x.v / x.q)}</td></tr>`).join('')}</tbody></table></div></div>`}
-  <h2>Base histórica</h2><div class="scroll"><table><thead><tr><th>Unidade</th><th>Período</th><th>Origem</th><th class="n">Cupons</th><th class="n">Faturamento</th></tr></thead><tbody>
-  ${L.filter(l => rede || l.unidade === cod).sort((a, b) => a.unidade.localeCompare(b.unidade) || a.periodo.localeCompare(b.periodo)).map(l => `<tr><td>${esc(l.unidade)}</td><td>${esc(l.periodo)}</td><td>${l.importadoEm ? `importado em ${C.fmtData(l.importadoEm.slice(0, 10))} · ${esc(l.arquivo || '')}` : `relatório original · ${esc(l.arquivo || '')}`}</td><td class="n">${num(l.linhas.reduce((s, x) => s + x[3], 0))}</td><td class="n">${brl(l.linhas.reduce((s, x) => s + x[2], 0))}</td></tr>`).join('')}</tbody></table></div>
-  <p class="muted">Os PDFs originais anexados ao projeto não são alterados. Um relatório importado para a mesma unidade e período substitui o anterior no cálculo; o original continua guardado.</p>`;
+  <h2>Relatórios de vendas</h2><div class="scroll"><table><thead><tr><th>Unidade</th><th>Período</th><th>Arquivo</th><th class="n">Cupons</th><th class="n">Faturamento</th>${S.podePublicar ? '<th></th>' : ''}</tr></thead><tbody>
+  ${L.filter(l => rede || l.unidade === cod).sort((a, b) => a.unidade.localeCompare(b.unidade) || a.periodo.localeCompare(b.periodo)).map(l => `<tr><td>${esc(l.unidade)}</td><td>${esc(l.periodo)}</td><td>${l.importadoEm ? `${esc(l.arquivo || 'relatório importado')} <span class="muted">· importado em ${C.fmtData(l.importadoEm.slice(0, 10))}</span>` : `${esc(l.arquivo || 'relatório original')} <span class="muted">· base de outubro/2026</span>`}</td><td class="n">${num(l.linhas.reduce((s, x) => s + x[3], 0))}</td><td class="n">${brl(l.linhas.reduce((s, x) => s + x[2], 0))}</td>${S.podePublicar ? `<td class="n"><button class="sm danger" data-excluir-lote="${esc(l.unidade)}|${esc(l.periodo)}|${l.origem === 'base' ? 'base' : 'importado'}">Excluir</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
+  <p class="muted">Um relatório importado para a mesma unidade e mês substitui o anterior. Quando um mês não for mais necessário, exclua o relatório: ele sai do cálculo da demanda e do banco.</p>`; /* ADAPTADO: excluir relatórios antigos */
   ligarUnidade(el, true);
   const fp = $('#f-per', el); if (fp) fp.onchange = () => { UI.per = fp.value; render(); };
   $('#imp', el).onclick = importarRelatorio;
+  /* ADAPTADO: excluir relatório de vendas (só admin ou responsável pelo RH; o back confere) */
+  $$('[data-excluir-lote]', el).forEach(b => b.onclick = async () => {
+    const [unidade, periodo, origem] = b.dataset.excluirLote.split('|');
+    const restantes = lotes().filter(l => l.unidade === unidade && l.periodo !== periodo).length;
+    const ok = await dialogo({ titulo: 'Excluir relatório de vendas', corpo: `<p>Excluir o relatório de <b>${esc(periodo)}</b> da unidade <b>${esc(unidade)}</b>? Ele sai do cálculo da demanda e do banco, e não dá para desfazer (só importando de novo).</p>${restantes ? '' : '<p class="banner red">É o único relatório desta unidade: sem ele, o dimensionamento e o simulador ficam sem curva de vendas até você importar outro.</p>'}`,
+      botoes: [{ texto: 'Cancelar', valor: false }, { texto: 'Excluir', cls: 'danger', valor: true }] });
+    if (!ok) return;
+    try {
+      await window.ESCALA_API('DELETE', `/vendas/lotes/${encodeURIComponent(unidade)}/${encodeURIComponent(periodo)}?origem=${origem}`);
+      S.base = await window.ESCALA_BASE_VENDAS(); await window.ESCALA_RECARREGAR('vendas'); invalidar('vendas'); toast('Relatório excluído.'); render();
+    } catch (e) { toast(e.message || 'Não foi possível excluir.'); }
+  });
 }
 async function carregarPdfJs() {
   if (window.pdfjsLib) return window.pdfjsLib;

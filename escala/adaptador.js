@@ -76,6 +76,7 @@
     return j;
   }
   window.ESCALA_API = chamar;
+  window.ESCALA_RECARREGAR = (c) => recarregar(c);
 
   /* ---------- conversão entre o formato da API e o das telas ---------- */
   const deEscala = (e) => {
@@ -222,7 +223,7 @@
     },
   };
 
-  // vendas da demanda: volume diário do ERP (últimas semanas) com o formato por hora da venda real.
+  // vendas da demanda: base de outubro/2026 + relatórios importados (venda por hora), como no sistema da Larissa.
   // Vem da API (não fica pública nos arquivos do site) e é a mesma fonte que o back usa para validar.
   window.ESCALA_BASE_VENDAS = async () => {
     try { return { lotes: (await chamar('GET', '/vendas/demanda')).lotes }; }
