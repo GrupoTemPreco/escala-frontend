@@ -224,5 +224,8 @@
 
   // vendas da demanda: volume diário do ERP (últimas semanas) com o formato por hora da venda real.
   // Vem da API (não fica pública nos arquivos do site) e é a mesma fonte que o back usa para validar.
-  window.ESCALA_BASE_VENDAS = async () => ({ lotes: (await chamar('GET', '/vendas/demanda')).lotes });
+  window.ESCALA_BASE_VENDAS = async () => {
+    try { return { lotes: (await chamar('GET', '/vendas/demanda')).lotes }; }
+    catch (e) { if (e.status !== 404) throw e; return { lotes: await chamar('GET', '/vendas/lotes?origem=base') }; } // back ainda sem a rota nova
+  };
 })();
