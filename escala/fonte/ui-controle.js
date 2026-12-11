@@ -15,20 +15,26 @@ function vCalendario(el) {
   for (let dd = 1; dd <= nDias; dd++) {
     const d = `${UI.mes}-${String(dd).padStart(2, '0')}`, f = C.feriadoEm(d, un, fer), com = fer.filter(x => x.data === d && x.tipo === 'comercial');
     const oc = ocs.filter(o => d >= o.inicio && d <= (o.fim || o.inicio));
-    cells.push(`<td style="vertical-align:top;height:84px;${f ? 'background:var(--redT)' : ''}"><b>${dd}</b> ${f ? `<br><small style="color:var(--red)">${esc(f.nome)}</small>` : ''}${com.map(c => `<br><small>${esc(c.nome)}</small>`).join('')}${oc.map(o => `<br><span class="chip demo">${esc(((S.colaboradores[o.colaborador] || {}).nome || '').split(' (')[0])}: ${esc(nomeOc(o.tipo))}</span>`).join('')}</td>`);
+    cells.push(`<td class="${f ? 'fer' : ''} ${d === hoje() ? 'hj' : ''}"><b>${dd}</b> ${f ? `<br><small style="color:var(--red)">${esc(f.nome)}</small>` : ''}${com.map(c => `<br><small>${esc(c.nome)}</small>`).join('')}${oc.map(o => `<br><span class="chip demo">${esc(((S.colaboradores[o.colaborador] || {}).nome || '').split(' (')[0])}: ${esc(nomeOc(o.tipo))}</span>`).join('')}</td>`);
   }
   while (cells.length % 7) cells.push('<td></td>');
   const rows = []; for (let i = 0; i < cells.length; i += 7) rows.push('<tr>' + cells.slice(i, i + 7).join('') + '</tr>');
   const anoF = UI.anoF || String(y);
   const fl = fer.filter(f => f.data.startsWith(anoF)).sort((a, b) => a.data.localeCompare(b.data));
-  el.innerHTML = `<div class="top"><div><h1>Calendário e feriados</h1><div class="sub">${esc(cod + ' — ' + un.nome)}${un.municipio ? ' · ' + esc(un.municipio) + '/' + esc(un.uf || '') : ' · município não informado'}</div></div><div class="bar">${selUnidade()}<button id="ma">◀</button><input type="month" id="f-mes" value="${UI.mes}" aria-label="Mês"><button id="mp">▶</button></div></div>
-  ${!un.municipio ? '<div class="banner">Sem município cadastrado, os feriados municipais não podem ser aplicados a esta unidade. Informe em Cadastro de unidades.</div>' : ''}
-  <div class="banner blue">Feriados estaduais e municipais não vêm preenchidos: cadastre os do Rio de Janeiro e de cada município das lojas. Sexta-feira da Paixão e outros feriados religiosos dependem de lei municipal.</div>
-  <div class="scroll"><table><thead><tr>${C.SEMANA.map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
-  <div class="top" style="margin-top:22px"><h2 style="margin:0">Feriados e datas comerciais</h2><div class="bar"><select id="f-ano">${[...new Set(fer.map(f => f.data.slice(0, 4)).concat([String(y)]))].sort().map(a => `<option ${a === anoF ? 'selected' : ''}>${a}</option>`).join('')}</select><button class="pri" id="nfer">+ Feriado ou data</button></div></div>
-  <div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Nome</th><th>Tipo</th><th>Abrangência</th><th>Fonte</th><th></th></tr></thead><tbody>
-  ${fl.map(f => `<tr class="${f.ativo === false ? 'inativo' : ''}"><td>${C.fmtData(f.data)} (${C.DOW[C.dow(f.data)]})</td><td>${esc(f.nome)}</td><td>${esc((TIPOS_FER.find(t => t[0] === f.tipo) || [, f.tipo])[1])}</td><td>${esc(f.tipo === 'estadual' ? f.uf : f.tipo === 'municipal' ? f.municipio : f.tipo === 'unidade' ? 'Unidade ' + f.unidade : 'Todas')}</td><td><small>${esc(f.fonte || '')}</small></td><td><button class="sm" data-f="${esc(f.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
-  ligarUnidade(el);
+  /* ADAPTADO: calendário + lista do mês lado a lado; tabela do ano recolhida; avisos numa nota */
+  const doMes = fer.filter(f => f.data.startsWith(UI.mes) && f.ativo !== false && (f.tipo === 'comercial' || C.feriadoEm(f.data, un, [f]))).sort((a, b) => a.data.localeCompare(b.data));
+  const ocMes = ocs.filter(o => o.inicio <= `${UI.mes}-31` && (o.fim || o.inicio) >= ini);
+  el.innerHTML = `<div class="pg-h"><div><h1>Calendário e feriados</h1><div class="sub">${esc(cod + ' · ' + un.nome)}${un.municipio ? ' · ' + esc(un.municipio) + '/' + esc(un.uf || '') : ' · município não informado'}</div></div>
+    <div class="acoes"><span class="semana-ctl"><button id="ma" aria-label="Mês anterior">‹</button><input type="month" id="f-mes" value="${UI.mes}" aria-label="Mês"><button id="mp" aria-label="Próximo mês">›</button></span><button class="pri" id="nfer">+ Feriado ou data</button></div></div>
+  <div class="cal-dup"><div class="scroll"><table class="cal"><thead><tr>${C.SEMANA.map(d => `<th>${d.slice(0, 3)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
+  <div class="card tabela"><div class="card-h"><h3>Neste mês</h3></div><div class="cal-lista">
+    ${doMes.map(f => `<div class="clicavel" data-f="${esc(f.id)}"><b>${C.fmtData(f.data).slice(0, 5)}</b> <span>${esc(f.nome)}</span> <span class="chip sm ${f.tipo === 'comercial' ? '' : 'bad'}">${esc((TIPOS_FER.find(t => t[0] === f.tipo) || [, f.tipo])[1])}</span></div>`).join('')}
+    ${ocMes.map(o => `<div><b>${C.fmtData(o.inicio).slice(0, 5)}${o.fim && o.fim !== o.inicio ? '–' + C.fmtData(o.fim).slice(0, 5) : ''}</b> <span>${esc(((S.colaboradores[o.colaborador] || {}).nome || '').split(' (')[0])}</span> <span class="chip demo sm">${esc(nomeOc(o.tipo))}</span></div>`).join('')}
+    ${!doMes.length && !ocMes.length ? '<p class="muted" style="margin:0">Nenhum feriado, data comercial ou ocorrência.</p>' : ''}</div></div></div>
+  <p class="nota" style="margin-top:8px">${!un.municipio ? '<b>Sem município cadastrado nesta loja:</b> feriados municipais não são aplicados (informe em Unidades). ' : ''}Feriados estaduais e municipais não vêm preenchidos; Sexta-feira da Paixão e outros religiosos dependem de lei municipal.</p>
+  <details class="secao"><summary>Todos os feriados e datas de <select id="f-ano" onclick="event.stopPropagation()">${[...new Set(fer.map(f => f.data.slice(0, 4)).concat([String(y)]))].sort().map(a => `<option ${a === anoF ? 'selected' : ''}>${a}</option>`).join('')}</select> <span class="muted">(${fl.length})</span></summary>
+  <div class="scroll"><table class="lista"><thead><tr><th>Data</th><th>Nome</th><th>Tipo</th><th>Abrangência</th><th>Fonte</th></tr></thead><tbody>
+  ${fl.map(f => `<tr class="clicavel ${f.ativo === false ? 'inativo' : ''}" data-f="${esc(f.id)}"><td>${C.fmtData(f.data)} (${C.DOW[C.dow(f.data)]})</td><td>${esc(f.nome)}</td><td>${esc((TIPOS_FER.find(t => t[0] === f.tipo) || [, f.tipo])[1])}</td><td>${esc(f.tipo === 'estadual' ? f.uf : f.tipo === 'municipal' ? f.municipio : f.tipo === 'unidade' ? 'Unidade ' + f.unidade : 'Todas')}</td><td><small class="muted">${esc(f.fonte || '')}</small></td></tr>`).join('')}</tbody></table></div></details>`;
   const setM = v => { UI.mes = v; render(); };
   $('#f-mes', el).onchange = e => e.target.value && setM(e.target.value);
   $('#ma', el).onclick = () => setM(C.addDays(ini, -1).slice(0, 7)); $('#mp', el).onclick = () => setM(C.addDays(ini, nDias).slice(0, 7));
@@ -46,15 +52,24 @@ async function formFeriado(f) {
 
 /* ---------------- OCORRÊNCIAS ---------------- */
 function vOcorrencias(el) {
-  const cod = UI.un === 'rede' ? 'rede' : unAtual();
+  /* ADAPTADO: filtros (quando, tipo, nome) e tabela compacta; aviso de saúde vira nota curta */
+  const cod = UI.un === 'rede' ? 'rede' : unAtual(), f = UI.foc || (UI.foc = { qd: 'vigentes', tipo: '', q: '' }), hj = hoje();
   const cs = lista('colaboradores'), idsUn = cs.filter(c => cod === 'rede' || c.unidade === cod).map(c => c.id);
-  const os = lista('ocorrencias').filter(o => idsUn.includes(o.colaborador)).sort((a, b) => (b.inicio || '').localeCompare(a.inicio || ''));
-  el.innerHTML = `<div class="top"><div><h1>Ocorrências</h1><div class="sub">Férias, atestados, licenças, faltas e folgas compensatórias tiram a pessoa da escala nos dias informados e recalculam a cobertura.</div></div><div class="bar">${selUnidade('f-un', true)}<button class="pri" id="noc">+ Nova ocorrência</button></div></div>
-  <div class="banner blue">Em atestados, registre só o período. Diagnóstico e CID são dados de saúde e não são necessários para a escala.</div>
-  ${os.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Colaborador</th><th>Unidade</th><th>Tipo</th><th>Início</th><th>Fim</th><th class="n">Dias</th><th>Observação</th><th></th></tr></thead><tbody>
-  ${os.map(o => { const c = S.colaboradores[o.colaborador] || {}; const n = o.fim ? (C.parseDate(o.fim) - C.parseDate(o.inicio)) / 864e5 + 1 : 1;
-    return `<tr class="${o.ativo === false ? 'inativo' : ''}"><td>${esc(c.nome || o.colaborador)}</td><td>${esc(o.tipo === 'transferencia' ? o.de + ' → ' + o.para : c.unidade || '')}</td><td>${esc(nomeOc(o.tipo))}</td><td>${C.fmtData(o.inicio)}</td><td>${C.fmtData(o.fim)}</td><td class="n">${n}</td><td><small>${esc(o.obs || '')}</small></td><td>${o.tipo === 'transferencia' ? '' : `<button class="sm" data-o="${esc(o.id)}">Editar</button>`}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">Nenhuma ocorrência registrada.</div>'}`;
-  ligarUnidade(el, true);
+  const quando = o => { const fim = o.fim || o.inicio; return fim < hj ? 'passadas' : o.inicio > hj ? 'futuras' : 'atuais'; };
+  const todas = lista('ocorrencias').filter(o => idsUn.includes(o.colaborador));
+  const os = todas.filter(o => (f.qd === 'todas' || (f.qd === 'vigentes' ? quando(o) !== 'passadas' : quando(o) === f.qd)) && (!f.tipo || o.tipo === f.tipo) && (!f.q || ((S.colaboradores[o.colaborador] || {}).nome || '').toLowerCase().includes(f.q.toLowerCase())))
+    .sort((a, b) => f.qd === 'passadas' || f.qd === 'todas' ? (b.inicio || '').localeCompare(a.inicio || '') : (a.inicio || '').localeCompare(b.inicio || ''));
+  const QD = [['vigentes', 'Atuais e próximas'], ['atuais', 'Em andamento'], ['futuras', 'Próximas'], ['passadas', 'Passadas'], ['todas', 'Todas']];
+  el.innerHTML = `<div class="pg-h"><div><h1>Ocorrências</h1><div class="sub">${cod === 'rede' ? 'Todas as lojas' : esc(cod + ' · ' + (S.unidades[cod] || {}).nome)} · ${os.length} de ${todas.length} · tiram a pessoa da escala nos dias informados</div></div>
+    <div class="acoes"><input type="search" id="oc-q" placeholder="Buscar por nome" value="${esc(f.q)}" aria-label="Buscar por nome"><select id="oc-t" aria-label="Tipo"><option value="">Todos os tipos</option>${TIPOS_OC.map(([k, t]) => `<option value="${k}" ${f.tipo === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="transferencia" ${f.tipo === 'transferencia' ? 'selected' : ''}>Transferência</option></select><button class="pri" id="noc">+ Nova</button></div></div>
+  <div class="seg" style="margin-bottom:10px">${QD.map(([k, t]) => `<button data-qd="${k}" class="${f.qd === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+  ${os.length ? `<div class="card tabela"><div class="scroll"><table class="lista"><thead><tr><th>Colaborador</th>${cod === 'rede' ? '<th>Loja</th>' : ''}<th>Tipo</th><th>Período</th><th class="n">Dias</th><th>Observação</th></tr></thead><tbody>
+  ${os.map(o => { const c = S.colaboradores[o.colaborador] || {}; const n = o.fim ? (C.parseDate(o.fim) - C.parseDate(o.inicio)) / 864e5 + 1 : 1, tr = o.tipo === 'transferencia';
+    return `<tr class="${o.ativo === false ? 'inativo' : ''}${tr ? '' : ' clicavel'}" ${tr ? '' : `data-o="${esc(o.id)}"`}><td><b>${esc(c.nome || o.colaborador)}</b>${quando(o) === 'atuais' ? ' <span class="chip blue sm">em andamento</span>' : ''}</td>${cod === 'rede' ? `<td><b class="cod">${esc(c.unidade || '')}</b></td>` : ''}<td>${esc(nomeOc(o.tipo))}${tr ? ` <small class="muted">${esc(o.de + ' → ' + o.para)}</small>` : ''}</td><td>${C.fmtData(o.inicio)}${o.fim && o.fim !== o.inicio ? ' a ' + C.fmtData(o.fim) : ''}</td><td class="n">${n}</td><td><small class="muted">${esc(o.obs || '')}</small></td></tr>`; }).join('')}</tbody></table></div></div>` : '<div class="empty">Nenhuma ocorrência neste filtro.</div>'}
+  <p class="nota" style="margin-top:10px">Em atestados, registre só o período: diagnóstico e CID não são necessários para a escala.</p>`;
+  $$('[data-qd]', el).forEach(b => b.onclick = () => { f.qd = b.dataset.qd; render(); });
+  $('#oc-t', el).onchange = e => { f.tipo = e.target.value; render(); };
+  $('#oc-q', el).onchange = e => { f.q = e.target.value; render(); };
   $('#noc', el).onclick = () => formOcorrencia(null); $$('[data-o]', el).forEach(b => b.onclick = () => formOcorrencia(S.ocorrencias[b.dataset.o]));
 }
 function checarInicioFerias(colId, inicio) {
@@ -68,8 +83,8 @@ function checarInicioFerias(colId, inicio) {
   }
   return avisos.length ? `O início das férias cai nos 2 dias anteriores a feriado ou repouso: ${avisos.join('; ')}. A Portaria MTE 2.041/2026 (art. 4º, §5º) e a CLT (art. 134, §3º) vedam esse início.` : null;
 }
-async function formOcorrencia(o) {
-  const novo = !o; o = o || { colaborador: '', tipo: 'ferias', inicio: hoje(), fim: hoje(), obs: '', ativo: true };
+async function formOcorrencia(o, pre = {}) { /* ADAPTADO: pre = valores iniciais (ex.: colaborador vindo da ficha) */
+  const novo = !o; o = o || { colaborador: '', tipo: 'ferias', inicio: hoje(), fim: hoje(), obs: '', ativo: true, ...pre };
   const cs = lista('colaboradores').filter(c => c.situacao !== 'inativo' && (UI.un === 'rede' || c.unidade === unAtual())).sort((a, b) => a.nome.localeCompare(b.nome));
   await dialogo({ titulo: novo ? 'Nova ocorrência' : 'Editar ocorrência', corpo: `<div class="grid">${sel('o-c', 'Colaborador', cs.map(c => [c.id, c.unidade + ' · ' + c.nome]), o.colaborador, { cls: 'w2' })}${sel('o-t', 'Tipo', TIPOS_OC, o.tipo)}${campo('o-i', 'Início', o.inicio, { tipo: 'date' })}${campo('o-f', 'Fim', o.fim, { tipo: 'date' })}<div><label class="chk" style="margin-top:26px"><input type="checkbox" id="o-a" ${o.ativo !== false ? 'checked' : ''}>Ativa</label></div>${area('o-o', 'Observação', o.obs || '')}</div><div id="o-av"></div>`,
     botoes: [{ texto: 'Cancelar' }, { texto: 'Salvar', cls: 'pri', acao: async d => {
@@ -91,16 +106,18 @@ async function baixar(nome, conteudo) {
 }
 function vRelatorios(el) {
   const cod = unAtual(), un = S.unidades[cod], key = cod + '_' + UI.semana, e = escVigente(key), sit = escSituacao(key);
-  el.innerHTML = `<div class="top"><div><h1>Relatórios gerenciais</h1><div class="sub">Escala do mês em PDF ou Excel e relatórios em CSV (abrem direto no Excel).</div></div><div class="bar">${selUnidade()}<input type="date" id="f-sem" value="${UI.semana}" aria-label="Semana"></div></div>
-  <div class="card" style="margin-bottom:14px;border-color:var(--blue)"><h3 style="margin-top:0">Escala do mês inteiro — PDF ou Excel</h3><p class="muted">Para visualizar e enviar aos gestores. Uma unidade ou todas as unidades num só arquivo. Por padrão traz só as versões publicadas.</p><button class="pri" id="rM">Baixar escala do mês</button></div>
-  <div class="cols">
-  <div class="card"><h3 style="margin-top:0">Escala da semana — unidade ${esc(cod)}</h3><p class="muted">${e ? 'Situação: ' + esc(sit.txt) + (sit.pub ? ' — o arquivo traz a versão publicada' : ' — o arquivo traz o rascunho') : 'Sem escala salva nesta semana.'}</p><button class="pri" id="r1" ${!e ? 'disabled' : ''}>Baixar escala (CSV)</button></div>
-  <div class="card"><h3 style="margin-top:0">Cobertura por meia hora — unidade ${esc(cod)}</h3><p class="muted">Necessidade, escalados e faltas por função.</p><button id="r2" ${!e ? 'disabled' : ''}>Baixar cobertura (CSV)</button></div>
-  <div class="card"><h3 style="margin-top:0">Escalas consolidadas da rede</h3><p class="muted">Todas as unidades com escala na semana de ${C.fmtData(UI.semana)}.</p><button id="r3">Baixar consolidado (CSV)</button></div>
-  <div class="card"><h3 style="margin-top:0">Colaboradores</h3><p class="muted">Cadastro de todas as unidades, com competências e jornada.</p><button id="r4">Baixar colaboradores (CSV)</button></div>
-  <div class="card"><h3 style="margin-top:0">Vendas por hora</h3><p class="muted">Cupons e faturamento por dia e hora da unidade ${esc(cod)}.</p><button id="r5">Baixar vendas (CSV)</button></div>
-  </div>`;
-  ligarUnidade(el);
+  const it = (id, tit, desc, extra = '') => `<div class="rel-it"><div><b>${tit}</b><small>${desc}</small></div><button class="sm" id="${id}" ${extra}>Baixar</button></div>`;
+  el.innerHTML = `<div class="pg-h"><div><h1>Relatórios</h1><div class="sub">${esc(cod + ' · ' + (un || {}).nome)} · semana de ${C.fmtData(UI.semana)} · CSV abre direto no Excel</div></div>
+    <div class="acoes"><span class="semana-ctl"><input type="date" id="f-sem" value="${UI.semana}" aria-label="Semana"></span></div></div>
+  <div class="rel-grupo"><h3>Escala</h3>
+    ${it('rM', 'Escala do mês (PDF ou Excel)', 'Uma loja ou todas num só arquivo, para enviar aos gestores. Traz as versões publicadas.')}
+    ${it('r1', 'Escala da semana (CSV)', e ? 'Situação: ' + esc(sit.txt) + (sit.pub ? ' · versão publicada' : ' · rascunho') : 'Sem escala salva nesta semana.', !e ? 'disabled' : '')}
+    ${it('r3', 'Escalas consolidadas da rede (CSV)', 'Todas as lojas com escala nesta semana.')}</div>
+  <div class="rel-grupo"><h3>Cobertura e vendas</h3>
+    ${it('r2', 'Cobertura por meia hora (CSV)', 'Necessidade, escalados e faltas por função.', !e ? 'disabled' : '')}
+    ${it('r5', 'Vendas por hora (CSV)', 'Cupons e faturamento por dia e hora da loja.')}</div>
+  <div class="rel-grupo"><h3>Cadastro</h3>
+    ${it('r4', 'Colaboradores (CSV)', 'Todas as lojas, com competências e jornada.')}</div>`;
   $('#rM', el).onclick = () => exportarMes(cod);
   $('#f-sem', el).onchange = ev => { if (ev.target.value) { UI.semana = C.monday(ev.target.value); lsSet('semana', UI.semana); render(); } };
   const linhasEscala = (c, esc0) => { const ctx = contexto(c, UI.semana), est = C.estadoDeEscala(ctx, esc0.itens); return ordemIdx(ctx).map(pi => { const p = ctx.pessoas[pi]; return [c, p.nome, nomeCargo((S.colaboradores[p.id] || {}).cargo), ...est[pi].map(x => x.t === 'T' ? `${C.hhmm(x.e)}-${C.hhmm(C.fimTurno(x, p.jor))} (${x.i == null || !C.ivDur(x, p.jor) ? 'sem intervalo' : 'int ' + C.hhmm(x.i) + '-' + C.hhmm(x.i + C.ivDur(x, p.jor))})` : x.t === 'A' ? 'Ausente: ' + (x.motivo || '') : 'Folga'), C.hhmm(est[pi].reduce((t, x) => t + (x.t === 'T' ? C.minTrab(x, p.jor) : 0), 0))]; }); };
@@ -121,11 +138,15 @@ const ENT = { unidades: 'Unidade', colaboradores: 'Colaborador', funcoes: 'Funç
 function vHistorico(el) {
   UI.fh = UI.fh || { ent: '', q: '' };
   const hs = S.historico.filter(h => (!UI.fh.ent || h.entidade === UI.fh.ent) && (!UI.fh.q || JSON.stringify(h).toLowerCase().includes(UI.fh.q.toLowerCase())));
-  el.innerHTML = `<div class="top"><div><h1>Histórico de alterações</h1><div class="sub">Quem alterou, quando, o que mudou e por quê. Mostra os 400 registros mais recentes.</div></div></div>
-  <div class="grid" style="margin-bottom:12px">${sel('h-e', 'Tipo de registro', Object.entries(ENT), UI.fh.ent, { vazio: 'Todos' })}${campo('h-q', 'Buscar', UI.fh.q)}</div>
+  /* ADAPTADO: 50 por página */
+  const POR = 50, pags = Math.max(1, Math.ceil(hs.length / POR)), pag = Math.min(UI.fh.pag || 1, pags), vis = hs.slice((pag - 1) * POR, pag * POR);
+  el.innerHTML = `<div class="pg-h"><div><h1>Histórico de alterações</h1><div class="sub">${hs.length} registro(s) · quem alterou, quando, o que mudou e por quê</div></div>
+    <div class="acoes"><select id="h-e" aria-label="Tipo de registro"><option value="">Todos os registros</option>${Object.entries(ENT).map(([k, t]) => `<option value="${esc(k)}" ${UI.fh.ent === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><input type="search" id="h-q" placeholder="Buscar" value="${esc(UI.fh.q)}" aria-label="Buscar"></div></div>
   ${hs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Quando</th><th>Quem</th><th>Registro</th><th>Ação</th><th>Justificativa</th><th>Antes / depois</th></tr></thead><tbody>
-  ${hs.map(h => `<tr><td style="white-space:nowrap">${esc(C.fmtData(h.quando.slice(0, 10)))} ${esc(h.quando.slice(11, 16))}</td><td>${esc(nomeUsuario(h.uid))}</td><td>${esc(ENT[h.entidade] || h.entidade)} <small>${esc(h.registro)}</small></td><td>${esc(h.acao)}</td><td>${esc(h.justificativa || '—')}</td>
-  <td><details><summary>ver</summary><b>Antes</b><pre>${esc(h.antes || '—')}</pre><b>Depois</b><pre>${esc(h.depois || '—')}</pre></details></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nenhuma alteração registrada.</div>'}`;
-  $('#h-e', el).onchange = e => { UI.fh.ent = e.target.value; render(); };
-  $('#h-q', el).onchange = e => { UI.fh.q = e.target.value; render(); };
+  ${vis.map(h => `<tr><td style="white-space:nowrap">${esc(C.fmtData(h.quando.slice(0, 10)))} ${esc(h.quando.slice(11, 16))}</td><td>${esc(nomeUsuario(h.uid))}</td><td>${esc(ENT[h.entidade] || h.entidade)} <small>${esc(h.registro)}</small></td><td>${esc(h.acao)}</td><td>${esc(h.justificativa || '—')}</td>
+  <td>${h.antes || h.depois ? `<details><summary>ver</summary><b>Antes</b><pre>${esc(h.antes || '—')}</pre><b>Depois</b><pre>${esc(h.depois || '—')}</pre></details>` : '<span class="muted">—</span>'}</td></tr>`).join('')}</tbody></table></div>
+  ${pags > 1 ? `<div class="paginas"><button class="sm" id="h-ant" ${pag <= 1 ? 'disabled' : ''}>‹ Anterior</button><span class="muted">página ${pag} de ${pags}</span><button class="sm" id="h-prx" ${pag >= pags ? 'disabled' : ''}>Próxima ›</button></div>` : ''}` : '<div class="empty">Nenhuma alteração registrada.</div>'}`;
+  { const a = $('#h-ant', el), b = $('#h-prx', el); if (a) a.onclick = () => { UI.fh.pag = pag - 1; render(); }; if (b) b.onclick = () => { UI.fh.pag = pag + 1; render(); }; }
+  $('#h-e', el).onchange = e => { UI.fh.ent = e.target.value; UI.fh.pag = 1; render(); };
+  $('#h-q', el).onchange = e => { UI.fh.q = e.target.value; UI.fh.pag = 1; render(); };
 }

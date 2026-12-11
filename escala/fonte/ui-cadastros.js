@@ -8,19 +8,23 @@ const JANELAS = [['todo', 'Todo o funcionamento'], ['abertura', 'Primeira hora (
 
 /* ---------------- UNIDADES ---------------- */
 function vUnidades(el) {
+  /* ADAPTADO: unidades em cartões; ações (editar, regras de folga, domingos) no cartão */
   const us = unidadesOrd(), cols = lista('colaboradores');
-  el.innerHTML = `<div class="top"><div><h1>Cadastro de unidades</h1><div class="sub">${us.length} unidades. Cada uma tem horário, parâmetros de produtividade e coberturas mínimas próprios.</div></div>
-  <div class="bar"><button class="pri" id="nova">+ Nova unidade</button></div></div>
-  ${us.some(u => !u.municipio) ? `<div class="banner">Endereço e município ainda não foram informados para ${us.filter(u => !u.municipio).length} unidades. O município é necessário para aplicar os feriados municipais.</div>` : ''}
-  <div class="scroll"><table class="stack"><thead><tr><th>Código</th><th>Unidade</th><th>Município</th><th>Funcionamento</th><th class="n">Colaboradores cadastrados</th><th class="n">Na planilha de dez/26</th><th>Situação</th><th></th></tr></thead><tbody>
-  ${us.map(u => `<tr class="${u.ativa === false ? 'inativo' : ''}"><td><b>${esc(u.cod)}</b></td><td>${esc(u.nome)} ${u.piloto ? '<span class="chip blue">piloto</span>' : ''}${u.regras && Object.keys(u.regras).length ? ' <span class="chip">regras próprias</span>' : ''}<br><small>${esc(u.nomeERP || '')}</small></td><td>${esc(u.municipio || '—')}</td>
-  <td><small>${esc(resumoHorario(u))}</small>${u.funcionamentoFonte ? '<br><span class="chip demo">horário estimado — confirmar</span>' : ''}</td>
-  <td class="n">${cols.filter(c => c.unidade === u.cod && c.situacao !== 'inativo').length}</td><td class="n">${esc(u.qtdPlanilha ?? '—')}</td><td>${u.ativa === false ? 'Inativa' : 'Ativa'}</td>
-  <td><div class="bar" style="gap:4px;flex-wrap:nowrap"><button class="sm" data-ed="${esc(u.cod)}">Editar</button><button class="sm" data-rf="${esc(u.cod)}">Regras de folga${(u.regrasFolga || []).length ? ' (' + u.regrasFolga.length + ')' : ''}</button><button class="sm" data-dg="${esc(u.cod)}">Domingos</button></div></td></tr>`).join('')}</tbody></table></div>`;
+  const hh = t => esc(String(t).replace(/^0/, '').replace(/:00$/, 'h').replace(':', 'h'));
+  const ch = (rot, f) => { return f && f.aberto !== false && f.abre ? `<span class="hr"><i>${rot}</i>${hh(f.abre)}–${hh(f.fecha)}</span>` : `<span class="hr fechado"><i>${rot}</i>fechada</span>`; };
+  el.innerHTML = `<div class="pg-h"><div><h1>Unidades</h1><div class="sub">${us.length} unidades · horários, coberturas mínimas e regras de cada loja</div></div>
+    <div class="acoes"><button class="pri" id="nova">+ Nova unidade</button></div></div>
+  <div class="cartoes">${us.map(u => { const fn = u.funcionamento || {}, n = cols.filter(c => c.unidade === u.cod && c.situacao !== 'inativo').length, inc = [!u.municipio ? 'município' : '', u.funcionamentoFonte ? 'horário a confirmar' : ''].filter(Boolean);
+    return `<div class="cartao ${u.ativa === false ? 'inativo' : ''}" data-ed="${esc(u.cod)}" tabindex="0" role="button" aria-label="Editar unidade ${esc(u.cod)}">
+      <div class="c-top"><b class="cod-g">${esc(u.cod)}</b><div class="c-nome"><b>${esc(u.nome)}</b><small>${esc(u.municipio || 'município não informado')}</small></div>
+        <div class="dd"><button class="mi icone" aria-label="Ações da unidade">⋯</button><div class="ddm dir"><button data-ed2="${esc(u.cod)}">Editar unidade</button><button data-rf="${esc(u.cod)}">Regras de folga${(u.regrasFolga || []).length ? ' (' + u.regrasFolga.length + ')' : ''}</button><button data-dg="${esc(u.cod)}">Rodízio de domingos</button></div></div></div>
+      <div class="hrs">${ch('Seg–Sex', fn.util)}${ch('Sáb', fn.sab)}${ch('Dom', fn.dom)}</div>
+      <div class="c-pe"><span><b>${n}</b> colaboradores</span>${u.ativa === false ? '<span class="chip">Inativa</span>' : ''}${u.regras && Object.keys(u.regras).length ? '<span class="chip">regras próprias</span>' : ''}${(u.regrasFolga || []).length ? `<span class="chip">${u.regrasFolga.length} regra(s) de folga</span>` : ''}${inc.length ? `<span class="chip demo" title="Falta: ${esc(inc.join(', '))}">dados incompletos</span>` : ''}</div></div>`; }).join('')}</div>`;
   $('#nova', el).onclick = () => formUnidade(null);
-  $$('[data-ed]', el).forEach(b => b.onclick = () => formUnidade(S.unidades[b.dataset.ed]));
-  $$('[data-rf]', el).forEach(b => b.onclick = () => formRegrasFolga(b.dataset.rf));
-  $$('[data-dg]', el).forEach(b => b.onclick = () => verDomingos(b.dataset.dg));
+  $$('[data-ed]', el).forEach(b => { b.onclick = e => { if (e.target.closest('.dd')) return; formUnidade(S.unidades[b.dataset.ed]); }; b.onkeydown = e => { if (e.key === 'Enter' && e.target === b) formUnidade(S.unidades[b.dataset.ed]); }; });
+  $$('[data-ed2]', el).forEach(b => b.onclick = e => { e.stopPropagation(); formUnidade(S.unidades[b.dataset.ed2]); });
+  $$('[data-rf]', el).forEach(b => b.onclick = e => { e.stopPropagation(); formRegrasFolga(b.dataset.rf); });
+  $$('[data-dg]', el).forEach(b => b.onclick = e => { e.stopPropagation(); verDomingos(b.dataset.dg); });
 }
 async function formUnidade(u) {
   const novo = !u; u = u || { cod: '', nome: '', funcionamento: { util: { aberto: true, abre: '07:00', fecha: '22:00' }, sab: { aberto: true, abre: '07:00', fecha: '22:00' }, dom: { aberto: true, abre: '07:00', fecha: '22:00' }, feriado: { aberto: true, abre: '07:00', fecha: '22:00' } }, parametros: { tmaBalcao: '', tmaCaixa: '', ocupacao: 85, percentil: 80, estimativa: true }, minimos: {}, ativa: true, uf: 'RJ' };
@@ -82,23 +86,29 @@ const SITU = [['ativo', 'Ativo'], ['inativo', 'Inativo']];
 const CONTRATOS = [['CLT', 'CLT'], ['CLT tempo parcial', 'CLT — tempo parcial'], ['Estágio', 'Estágio (Lei 11.788/2008)'], ['Aprendiz', 'Aprendiz'], ['Intermitente', 'Intermitente']];
 const SEXO = [['', 'Não informado'], ['F', 'Feminino'], ['M', 'Masculino']];
 function vColaboradores(el) {
-  const f = UI.fcol || (UI.fcol = { un: unAtual(), cargo: '', sit: 'ativo', q: '', comp: '' });
+  /* ADAPTADO: busca única + Filtros; a loja vem do seletor do topo; tabela compacta com ações por ícone */
+  const f = UI.fcol || (UI.fcol = { cargo: '', sit: 'ativo', q: '', comp: '' });
+  f.un = UI.un === 'rede' ? 'rede' : unAtual();
   const aCompletar = c => c.situacao !== 'inativo' && (c.competenciasSugeridas || !c.sexo || !c.admissao);
   let cs = lista('colaboradores').filter(c => (f.un === 'rede' || c.unidade === f.un) && (!f.cargo || c.cargo === f.cargo) && (!f.sit || (c.situacao || 'ativo') === f.sit) && (!f.q || c.nome.toLowerCase().includes(f.q.toLowerCase())) && (!f.comp || aCompletar(c)));
   cs.sort((a, b) => a.unidade.localeCompare(b.unidade) || a.nome.localeCompare(b.nome));
-  const demo = cs.filter(c => c.demonstrativo).length, imp = cs.filter(c => c.origem === 'planilha-dez-2026' && aCompletar(c)).length;
-  el.innerHTML = `<div class="top"><div><h1>Cadastro de colaboradores</h1><div class="sub">${cs.length} colaborador(es) no filtro.</div></div><div class="bar"><button class="pri" id="novo">+ Novo colaborador</button></div></div>
-  ${imp ? `<div class="banner blue"><b>${imp} cadastro(s) importado(s) da planilha de escalas de dezembro/2026 com informações a completar.</b> Nome, unidade e cargo vieram da planilha. Faltam sexo, data de admissão e a confirmação das competências, que foram sugeridas pelo cargo. Use o filtro “A completar”.</div>` : ''}
-  ${demo ? `<div class="banner"><b>${demo} registro(s) demonstrativo(s).</b> Foram montados a partir da estrutura da planilha de escalas (cargos e quantidade da unidade), sem nomes reais. Substitua pelos dados reais ou inative.</div>` : ''}
-  <div class="grid" style="margin-bottom:12px"><div><label for="fc-un">Unidade</label><select id="fc-un"><option value="rede" ${f.un === 'rede' ? 'selected' : ''}>Todas</option>${unidadesOrd().map(u => `<option value="${esc(u.cod)}" ${f.un === u.cod ? 'selected' : ''}>${esc(u.cod)} — ${esc(u.nome)}</option>`).join('')}</select></div>
-  ${sel('fc-cargo', 'Cargo', lista('cargos').map(c => [c.id, c.nome]), f.cargo, { vazio: 'Todos' })}${sel('fc-sit', 'Situação', SITU, f.sit, { vazio: 'Todas' })}${sel('fc-comp', 'Cadastro', [['1', 'A completar']], f.comp, { vazio: 'Todos' })}${campo('fc-q', 'Buscar por nome', f.q)}</div>
-  ${cs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Unidade</th><th>Cargo</th><th>Competências</th><th>Jornada</th><th>Contrato</th><th>Situação</th><th></th></tr></thead><tbody>
-  ${cs.map(c => `<tr class="${c.situacao === 'inativo' ? 'inativo' : ''}"><td><b>${esc(c.nome)}</b>${c.demonstrativo ? ' <span class="chip demo">demonstrativo</span>' : ''}${aCompletar(c) ? ` <span class="chip blue" title="${esc([c.competenciasSugeridas ? 'competências sugeridas pelo cargo' : '', !c.sexo ? 'sexo' : '', !c.admissao ? 'admissão' : ''].filter(Boolean).join(', '))}">a completar</span>` : ''}</td><td>${esc(c.unidade)}</td><td>${esc(nomeCargo(c.cargo))}</td>
-  <td>${(c.funcoes || []).map(x => `<span class="chip">${esc(nomeFuncao(x))}</span>`).join('') || '<span class="chip bad">nenhuma</span>'}</td><td><small>${esc((S.jornadas[c.jornadaId] || {}).nome || '—')}</small></td><td>${esc(c.contrato || '')}</td><td>${c.situacao === 'inativo' ? 'Inativo' : 'Ativo'}</td>
-  <td style="white-space:nowrap"><button class="sm" data-ed="${esc(c.id)}">Editar</button> <button class="sm" data-tr="${esc(c.id)}">Transferir</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nenhum colaborador neste filtro. Use “+ Novo colaborador”.</div>'}`;
-  const upd = () => { UI.fcol = { un: $('#fc-un', el).value, cargo: $('#fc-cargo', el).value, sit: $('#fc-sit', el).value, comp: $('#fc-comp', el).value, q: $('#fc-q', el).value }; render(); };
-  ['#fc-un', '#fc-cargo', '#fc-sit', '#fc-comp'].forEach(s => $(s, el).onchange = upd);
+  const nComp = cs.filter(aCompletar).length, nFil = [f.cargo, f.sit !== 'ativo' ? f.sit || 'todas' : '', f.comp].filter(Boolean).length;
+  const ini = n => esc(String(n || '?').trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase());
+  const jorCurta = c => { const j = S.jornadas[c.jornadaId] || {}; return j.semanalMin ? `${Math.round(j.semanalMin / 60)}h ${esc(j.modelo || '')}` : esc(j.nome || '—'); };
+  const comp = c => { const fs = (c.funcoes || []).map(x => nomeFuncao(x)); return fs.length ? fs.slice(0, 2).map(x => `<span class="chip">${esc(x)}</span>`).join('') + (fs.length > 2 ? `<span class="chip" title="${esc(fs.slice(2).join(', '))}">+${fs.length - 2}</span>` : '') : '<span class="chip bad">nenhuma</span>'; };
+  el.innerHTML = `<div class="pg-h"><div><h1>Colaboradores</h1><div class="sub">${f.un === 'rede' ? 'Todas as lojas' : esc(f.un + ' · ' + (S.unidades[f.un] || {}).nome)} · ${cs.length} no filtro${nComp ? ` · <a href="#" id="so-comp">${nComp} a completar</a>` : ''}</div></div>
+    <div class="acoes"><input type="search" id="fc-q" placeholder="Buscar por nome" value="${esc(f.q)}" aria-label="Buscar por nome"><button id="fc-fil" class="${UI.fcolAberto || nFil ? 'on' : ''}">Filtros${nFil ? ` (${nFil})` : ''}</button><button class="pri" id="novo">+ Novo</button></div></div>
+  ${UI.fcolAberto ? `<div class="filtros">${sel('fc-cargo', 'Cargo', lista('cargos').map(c => [c.id, c.nome]), f.cargo, { vazio: 'Todos' })}${sel('fc-sit', 'Situação', SITU, f.sit, { vazio: 'Todas' })}${sel('fc-comp', 'Cadastro', [['1', 'Só a completar']], f.comp, { vazio: 'Todos' })}<button class="sm" id="fc-limpa">Limpar filtros</button></div>` : ''}
+  ${cs.length ? `<div class="card tabela"><div class="scroll"><table class="lista"><thead><tr><th>Nome</th>${f.un === 'rede' ? '<th>Loja</th>' : ''}<th>Cargo</th><th>Competências</th><th>Jornada</th><th>Situação</th><th></th></tr></thead><tbody>
+  ${cs.map(c => `<tr class="${c.situacao === 'inativo' ? 'inativo' : ''}"><td><div class="pessoa"><span class="av">${ini(c.nome)}</span><div><b>${esc(c.nome)}</b>${aCompletar(c) ? ` <span class="chip blue sm" title="Falta: ${esc([c.competenciasSugeridas ? 'confirmar competências' : '', !c.sexo ? 'sexo' : '', !c.admissao ? 'admissão' : ''].filter(Boolean).join(', '))}">a completar</span>` : ''}${c.demonstrativo ? ' <span class="chip demo sm">demonstrativo</span>' : ''}</div></div></td>${f.un === 'rede' ? `<td><b class="cod">${esc(c.unidade)}</b></td>` : ''}<td>${esc(nomeCargo(c.cargo))}</td><td>${comp(c)}</td><td><small>${jorCurta(c)}</small></td>
+  <td>${c.situacao === 'inativo' ? '<span class="chip">Inativo</span>' : '<span class="chip ok">Ativo</span>'}</td>
+  <td class="acoes-linha"><button class="icone" data-ed="${esc(c.id)}" title="Abrir ficha">✎</button><button class="icone" data-tr="${esc(c.id)}" title="Transferir de loja">⇄</button></td></tr>`).join('')}</tbody></table></div></div>` : '<div class="empty">Nenhum colaborador neste filtro.</div>'}`;
+  const upd = () => { const g = id => { const x = $(id, el); return x ? x.value : undefined; }; UI.fcol = { ...f, cargo: g('#fc-cargo') ?? f.cargo, sit: g('#fc-sit') ?? f.sit, comp: g('#fc-comp') ?? f.comp, q: $('#fc-q', el).value }; render(); };
+  ['#fc-cargo', '#fc-sit', '#fc-comp'].forEach(s => { const x = $(s, el); if (x) x.onchange = upd; });
   $('#fc-q', el).onchange = upd;
+  $('#fc-fil', el).onclick = () => { UI.fcolAberto = !UI.fcolAberto; render(); };
+  const lp = $('#fc-limpa', el); if (lp) lp.onclick = () => { UI.fcol = { cargo: '', sit: 'ativo', q: '', comp: '' }; render(); };
+  const sc = $('#so-comp', el); if (sc) sc.onclick = e => { e.preventDefault(); UI.fcol = { ...f, comp: '1' }; render(); };
   $('#novo', el).onclick = () => formColab(null);
   $$('[data-ed]', el).forEach(b => b.onclick = () => formColab(S.colaboradores[b.dataset.ed]));
   $$('[data-tr]', el).forEach(b => b.onclick = () => transferir(S.colaboradores[b.dataset.tr]));
@@ -126,8 +136,10 @@ async function formColab(c) {
   <h3>Disponibilidade (dias em que PODE trabalhar)</h3><p class="muted">Use só para restrição real de disponibilidade (ex.: só pode trabalhar de segunda a sexta). Deixe tudo desmarcado se a pessoa pode trabalhar em qualquer dia. <b>Não marque aqui os dias de folga</b> — para isso use “Folga fixa na semana”.</p>
   <div class="grid">${[1, 2, 3, 4, 5, 6, 0].map(k => `<label class="chk"><input type="checkbox" class="c-d" value="${k}" ${(disp.dias || []).includes(k) ? 'checked' : ''}>${C.DOW[k]}</label>`).join('')}</div>
   <div class="grid" style="margin-top:8px">${campo('c-di', 'Pode entrar a partir de', disp.ini || '', { tipo: 'time' })}${campo('c-df', 'Precisa sair até', disp.fim || '', { tipo: 'time' })}
-  ${area('c-res', 'Restrições de horário', c.restricoes || '')}${area('c-obs', 'Observações operacionais', c.observacoes || '')}</div>`;
-  const preparar = d => {
+  ${area('c-res', 'Restrições de horário', c.restricoes || '')}${area('c-obs', 'Observações operacionais', c.observacoes || '')}</div>
+  ${novo ? '' : (() => { const os = lista('ocorrencias').filter(o => o.colaborador === c.id && o.ativo !== false && o.tipo !== 'transferencia').sort((a, b) => b.inicio.localeCompare(a.inicio)); /* ADAPTADO: ocorrências da pessoa na própria ficha */
+    return `<h3>Ocorrências</h3>${os.length ? `<table class="lista"><tbody>${os.slice(0, 8).map(o => `<tr><td>${esc((TIPOS_OC.find(t => t[0] === o.tipo) || [, o.tipo])[1])}</td><td>${C.fmtData(o.inicio)}${o.fim && o.fim !== o.inicio ? ' a ' + C.fmtData(o.fim) : ''}</td><td class="muted">${esc(o.obs || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nenhuma ocorrência lançada.</p>'}<button class="sm" type="button" id="c-nova-oc">+ Lançar férias, atestado ou falta</button>`; })()}`;
+  const preparar = d => { { const bo = d.querySelector('#c-nova-oc'); if (bo) bo.onclick = () => formOcorrencia(null, { colaborador: c.id }); } /* ADAPTADO */ 
     const info = () => { const j = S.jornadas[$('#c-jor', d).value]; $('#c-jinfo', d).textContent = j ? `Jornada: ${C.hhmm(j.diariaMin)} de trabalho + ${j.intervaloMin} min de intervalo = ${C.hhmm(C.duracao(j))} na loja; ${j.diasTrab} dias de trabalho e ${j.diasDesc} de descanso por semana.` : ''; };
     $('#c-jor', d).onchange = info; info();
     const prev = () => {
@@ -179,14 +191,15 @@ async function transferir(c) {
 /* ---------------- CARGOS E FUNÇÕES ---------------- */
 const DEMANDAS = [['balcao', 'Calculada pelos cupons — balcão'], ['caixa', 'Calculada pelos cupons — caixa'], ['fixa', 'Só pela cobertura mínima']];
 function vCargos(el) {
+  /* ADAPTADO: descrições viram dica (title); contagens em selo; editar ao clicar na linha */
   const fs = funcoesL(), cs = lista('cargos').sort((a, b) => a.nome.localeCompare(b.nome)), cols = lista('colaboradores').filter(c => c.situacao !== 'inativo');
-  el.innerHTML = `<div class="top"><div><h1>Cargos e funções</h1><div class="sub">Cargo é o registro contratual. Função é a atividade que a pessoa sabe exercer; uma pessoa pode ter várias.</div></div></div>
-  <div class="cols"><div class="card"><div class="top" style="margin:0"><h2 style="margin:0">Funções (competências)</h2><button class="sm pri" id="nf">+ Função</button></div>
-  <table><thead><tr><th>Função</th><th>Como a necessidade é calculada</th><th class="n">Pessoas aptas</th><th></th></tr></thead><tbody>
-  ${fs.map(f => `<tr><td><b>${esc(f.nome)}</b>${f.critica ? ' <span class="chip bad">crítica</span>' : ''}<br><small>${esc(f.descricao || '')}</small></td><td><small>${esc((DEMANDAS.find(x => x[0] === f.demanda) || [, '—'])[1])}</small></td><td class="n">${cols.filter(c => (c.funcoes || []).includes(f.id)).length}</td><td><button class="sm" data-f="${esc(f.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>
-  <div class="card"><div class="top" style="margin:0"><h2 style="margin:0">Cargos</h2><button class="sm pri" id="nc">+ Cargo</button></div>
-  <table><thead><tr><th>Cargo</th><th>Funções sugeridas ao cadastrar</th><th class="n">Ativos</th><th></th></tr></thead><tbody>
-  ${cs.map(c => `<tr><td><b>${esc(c.nome)}</b></td><td>${(c.funcoesPadrao || []).map(x => `<span class="chip">${esc(nomeFuncao(x))}</span>`).join('')}</td><td class="n">${cols.filter(x => x.cargo === c.id).length}</td><td><button class="sm" data-c="${esc(c.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div></div>`;
+  el.innerHTML = `<div class="pg-h"><div><h1>Cargos e funções</h1><div class="sub">Cargo é o registro contratual. Função é o que a pessoa sabe fazer; uma pessoa pode ter várias.</div></div></div>
+  <div class="cols"><div class="card tabela"><div class="card-h"><h2>Funções <span class="muted">(${fs.length})</span></h2><button class="sm pri" id="nf">+ Função</button></div>
+  <table class="lista"><thead><tr><th>Função</th><th>Necessidade</th><th class="n">Aptos</th></tr></thead><tbody>
+  ${fs.map(f => { const n = cols.filter(c => (c.funcoes || []).includes(f.id)).length; return `<tr class="clicavel" data-f="${esc(f.id)}" title="${esc(f.descricao || '')}"><td><b>${esc(f.nome)}</b>${f.critica ? ' <span class="chip bad sm">crítica</span>' : ''}</td><td><small class="muted">${esc((DEMANDAS.find(x => x[0] === f.demanda) || [, '—'])[1])}</small></td><td class="n"><span class="chip ${n ? '' : 'bad'}">${n}</span></td></tr>`; }).join('')}</tbody></table></div>
+  <div class="card tabela"><div class="card-h"><h2>Cargos <span class="muted">(${cs.length})</span></h2><button class="sm pri" id="nc">+ Cargo</button></div>
+  <table class="lista"><thead><tr><th>Cargo</th><th>Funções sugeridas</th><th class="n">Ativos</th></tr></thead><tbody>
+  ${cs.map(c => `<tr class="clicavel" data-c="${esc(c.id)}"><td><b>${esc(c.nome)}</b></td><td>${(c.funcoesPadrao || []).map(x => `<span class="chip sm">${esc(nomeFuncao(x))}</span>`).join('')}</td><td class="n"><span class="chip">${cols.filter(x => x.cargo === c.id).length}</span></td></tr>`).join('')}</tbody></table></div></div>`;
   $('#nf', el).onclick = () => formFuncao(null); $('#nc', el).onclick = () => formCargo(null);
   $$('[data-f]', el).forEach(b => b.onclick = () => formFuncao(S.funcoes[b.dataset.f]));
   $$('[data-c]', el).forEach(b => b.onclick = () => formCargo(S.cargos[b.dataset.c]));
@@ -231,12 +244,12 @@ function vJornadas(el) {
   <div class="scroll"><table class="stack"><thead><tr><th>Jornada</th><th>Modelo</th><th class="n">Trabalho por dia</th><th class="n">Intervalo</th><th class="n">Na loja</th><th class="n">Dias trab./desc.</th><th class="n">Semanal</th><th class="n">Pessoas</th><th></th></tr></thead><tbody>
   ${js.map(j => { const lim = r.cctAmpliaDiaria ? r.maxDiariaCCTMin : r.maxDiariaMin; const acima = lim && j.diariaMin > lim;
     return `<tr><td><b>${esc(j.nome)}</b>${acima ? ' <span class="chip bad">acima do limite diário configurado</span>' : ''}<br><small>${esc(j.obs || '')}</small></td><td>${esc(j.modelo || '')}</td><td class="n">${C.hhmm(j.diariaMin)}</td><td class="n">${j.intervaloMin} min</td><td class="n">${C.hhmm(C.duracao(j))}</td><td class="n">${j.diasTrab}/${j.diasDesc}</td><td class="n">${C.hhmm(j.diariaMin * j.diasTrab)}</td><td class="n">${cols.filter(c => c.jornadaId === j.id && c.situacao !== 'inativo').length}</td><td><button class="sm" data-j="${esc(j.id)}">Editar</button></td></tr>`; }).join('')}</tbody></table></div>
-  <h2>Regras trabalhistas parametrizadas</h2>
-  <p>O gerador e o validador usam estes valores. Itens marcados “validar” dependem de confirmação do jurídico ou da norma coletiva; nenhuma configuração é presumida como correta.</p>
+  <details class="secao"><summary>Regras trabalhistas (${REGRAS_DEF.length}) · ${REGRAS_DEF.filter(x => x[4] === 'validar').length} a validar</summary> <!-- ADAPTADO: recolhível -->
+  <p class="nota">O gerador e o validador usam estes valores. Itens marcados “validar” dependem de confirmação do jurídico ou da norma coletiva; nenhuma configuração é presumida como correta.</p>
   ${!r.cctAmpliaDiaria && js.some(j => j.diariaMin > r.maxDiariaMin) ? `<div class="banner red">A jornada de referência (8h24 por dia) está acima do limite diário de ${C.hhmm(r.maxDiariaMin)}. Sem norma coletiva que autorize, as escalas com ela ficam com bloqueio legal. Quando houver a cláusula, marque abaixo.</div>` : ''}
   <div class="scroll"><table class="stack"><thead><tr><th>Regra</th><th>Valor</th><th>Base</th><th>Situação</th></tr></thead><tbody>
   ${REGRAS_DEF.map(([k, nome, tp, base, st]) => `<tr><td>${esc(nome)}</td><td class="n"><b>${esc(fmtR(tp, r[k], k))}</b></td><td><small>${esc(base)}</small></td><td><span class="chip ${st === 'expresso' ? 'ok' : st === 'validar' ? 'demo' : ''}">${st === 'expresso' ? 'texto legal' : st === 'validar' ? 'validar' : 'operacional'}</span></td></tr>`).join('')}</tbody></table></div>
-  <div class="bar" style="margin-top:10px"><button id="er">Editar regras</button></div>
+  <div class="bar" style="margin-top:10px"><button id="er">Editar regras</button></div></details>
   ${(() => { const us = unidadesOrd().filter(u => u.regras && Object.keys(u.regras).length); return us.length ? `<h2>Unidades com regras próprias</h2><ul>${us.map(u => `<li><b>${esc(u.cod)} — ${esc(u.nome)}</b>: ${Object.keys(u.regras).filter(k => k !== 'pesos').map(k => esc((REGRAS_DEF.find(x => x[0] === k) || [k, k])[1])).concat(Object.keys(u.regras.pesos || {}).map(k => 'peso: ' + esc((PESOS_DEF.find(x => x[0] === k) || [k, k])[1]))).join('; ')}${u.regrasObs ? ` <small>(${esc(u.regrasObs)})</small>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Nenhuma unidade tem regras próprias. Para criar, edite a unidade em Unidades.</p>'; })()}`;
   $('#nj', el).onclick = () => formJornada(null);
   $$('[data-j]', el).forEach(b => b.onclick = () => formJornada(S.jornadas[b.dataset.j]));
