@@ -222,6 +222,7 @@
     },
   };
 
-  // base de vendas (outubro/2026): vem da API, não fica pública nos arquivos do site
-  window.ESCALA_BASE_VENDAS = async () => ({ lotes: await chamar('GET', '/vendas/lotes?origem=base') });
+  // vendas da demanda: volume diário do ERP (últimas semanas) com o formato por hora da venda real.
+  // Vem da API (não fica pública nos arquivos do site) e é a mesma fonte que o back usa para validar.
+  window.ESCALA_BASE_VENDAS = async () => ({ lotes: (await chamar('GET', '/vendas/demanda')).lotes });
 })();
